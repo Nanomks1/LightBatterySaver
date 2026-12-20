@@ -1,6 +1,5 @@
 package com.local.lightbs
 
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
@@ -10,15 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.database.ContentObserver
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
-import android.graphics.drawable.RippleDrawable
-import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -26,19 +21,16 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.view.animation.DecelerateInterpolator
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.animation.DecelerateInterpolator
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Space
 import android.widget.Switch
 import android.widget.TextView
 import rikka.shizuku.Shizuku
@@ -77,6 +69,7 @@ class MainActivity : Activity() {
     private var lastMsgWarning = false
     private var renderedMsg = ""
     private var renderedMsgWarning = false
+    private var renderedThemeMode: Core.ThemeMode? = null
     private var lastDarkNow: Boolean? = null
     private var pendingAction: (() -> Unit)? = null
     private var pendingToken = 0L
@@ -149,12 +142,17 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        permReadyBg = rounded(c(R.color.success_soft), 99)
-        permNeededBg = rounded(c(R.color.danger_soft), 99)
-        saverOnBg = rounded(c(R.color.accent_soft), 99)
-        saverOffBg = rounded(c(R.color.btn_secondary_bg), 99)
-        msgInfoBg = rounded(c(R.color.accent_soft), 10)
-        msgWarnBg = rounded(c(R.color.danger_soft), 10)
+        if (savedInstanceState != null) {
+            lastMsg = savedInstanceState.getString(KEY_LAST_MSG, "")
+            lastMsgWarning = savedInstanceState.getBoolean(KEY_LAST_MSG_WARNING, false)
+        }
+
+        permReadyBg = UiHelpers.rounded(this, c(R.color.success_soft), 99)
+        permNeededBg = UiHelpers.rounded(this, c(R.color.danger_soft), 99)
+        saverOnBg = UiHelpers.rounded(this, c(R.color.accent_soft), 99)
+        saverOffBg = UiHelpers.rounded(this, c(R.color.btn_secondary_bg), 99)
+        msgInfoBg = UiHelpers.rounded(this, c(R.color.accent_soft), 10)
+        msgWarnBg = UiHelpers.rounded(this, c(R.color.danger_soft), 10)
 
         val root = ScrollView(this).apply {
             setBackgroundColor(c(R.color.bg))
@@ -164,7 +162,7 @@ class MainActivity : Activity() {
         }
 
         val frame = FrameLayout(this)
-        val content = MaxWidthLinearLayout(dp(600), this).apply {
+        val content = UiHelpers.MaxWidthLinearLayout(dp(600), this).apply {
             orientation = LinearLayout.VERTICAL
             val pad = dp(20)
             setPaddingRelative(pad, dp(24), pad, dp(32))
@@ -177,7 +175,7 @@ class MainActivity : Activity() {
 
         val iconWrap = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            background = rounded(c(R.color.accent_soft), 12)
+            background = UiHelpers.rounded(this@MainActivity, c(R.color.accent_soft), 12)
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         }
         val initialDark = Core.isSystemDarkNow(this)
@@ -212,15 +210,15 @@ class MainActivity : Activity() {
         header.addView(iconWrap)
         header.addView(titleCol)
         content.addView(header)
-        content.addView(space(20))
+        content.addView(UiHelpers.space(this, 20))
 
-        val badgesWrap = WrapRowLayout(this, dp(8), dp(8))
+        val badgesWrap = UiHelpers.WrapRowLayout(this, dp(8), dp(8))
         statusPill = makeBadge()
         saverBadge = makeBadge()
         badgesWrap.addView(statusPill)
         badgesWrap.addView(saverBadge)
         content.addView(badgesWrap)
-        content.addView(space(10))
+        content.addView(UiHelpers.space(this, 10))
 
         shizukuText = TextView(this).apply {
             textSize = 13f
@@ -228,7 +226,7 @@ class MainActivity : Activity() {
             setTextColor(c(R.color.text_secondary))
         }
         content.addView(shizukuText)
-        content.addView(space(6))
+        content.addView(UiHelpers.space(this, 6))
 
         val rawRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -273,7 +271,7 @@ class MainActivity : Activity() {
         adbContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            background = rounded(c(R.color.btn_secondary_bg), 10)
+            background = UiHelpers.rounded(this@MainActivity, c(R.color.btn_secondary_bg), 10)
             setPaddingRelative(dp(12), dp(12), dp(12), dp(8))
         }
         val adbCmd = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
@@ -300,7 +298,7 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(6) }
         )
         adbContainer.addView(
-            makeActionButton(getString(R.string.action_copy_adb), R.color.accent_text, R.color.accent_soft) {
+            UiHelpers.makeActionButton(this, getString(R.string.action_copy_adb), R.color.accent_text, R.color.accent_soft) {
                 copyAdbCommand(adbCmd)
             },
             LinearLayout.LayoutParams(
@@ -316,7 +314,8 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(12) }
         )
 
-        openSaverBtn = makeActionButton(
+        openSaverBtn = UiHelpers.makeActionButton(
+            this,
             getString(R.string.action_open_saver_settings),
             R.color.accent_text,
             R.color.accent_soft
@@ -331,7 +330,7 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(12) }
         )
 
-        content.addView(space(20))
+        content.addView(UiHelpers.space(this, 20))
 
         val policyCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -343,7 +342,7 @@ class MainActivity : Activity() {
             }
         }
         policyCard.addView(sectionTitle(getString(R.string.section_policy)))
-        policyCard.addView(space(6))
+        policyCard.addView(UiHelpers.space(this, 6))
 
         lightRow = addSwitchRow(
             policyCard,
@@ -353,7 +352,7 @@ class MainActivity : Activity() {
             val appCtx = applicationContext
             executePolicyChange { Core.setLightAllowed(appCtx, target) }
         }
-        policyCard.addView(divider())
+        policyCard.addView(UiHelpers.divider(this))
 
         brightnessRow = addSwitchRow(
             policyCard,
@@ -367,10 +366,10 @@ class MainActivity : Activity() {
         }
         content.addView(policyCard)
 
-        content.addView(space(24))
+        content.addView(UiHelpers.space(this, 24))
 
         content.addView(sectionTitle(getString(R.string.section_theme)))
-        content.addView(space(4))
+        content.addView(UiHelpers.space(this, 4))
         themeStateText = TextView(this).apply {
             textSize = 13f
             setLineSpacing(0f, 1.4f)
@@ -383,7 +382,7 @@ class MainActivity : Activity() {
             textSize = 12.5f
             setLineSpacing(0f, 1.4f)
             setTextColor(c(R.color.danger))
-            background = rounded(c(R.color.danger_soft), 10)
+            background = UiHelpers.rounded(this@MainActivity, c(R.color.danger_soft), 10)
             setPaddingRelative(dp(12), dp(8), dp(12), dp(8))
             visibility = View.GONE
         }
@@ -394,20 +393,20 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(8) }
         )
-        content.addView(space(12))
+        content.addView(UiHelpers.space(this, 12))
 
         val segmentTrack = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPaddingRelative(dp(4), dp(4), dp(4), dp(4))
-            background = rounded(c(R.color.segment_track), 10)
+            background = UiHelpers.rounded(this@MainActivity, c(R.color.segment_track), 10)
         }
         val btnMap = LinkedHashMap<Core.ThemeMode, TextView>()
         val selectedBgs = LinkedHashMap<Core.ThemeMode, Drawable>()
         val idleBgs = LinkedHashMap<Core.ThemeMode, Drawable>()
         val modes = Core.ThemeMode.values()
         modes.forEachIndexed { idx, mode ->
-            val selBg = segmentDrawable(selected = true)
-            val idleBg = segmentDrawable(selected = false)
+            val selBg = UiHelpers.segmentDrawable(this, selected = true)
+            val idleBg = UiHelpers.segmentDrawable(this, selected = false)
             selectedBgs[mode] = selBg
             idleBgs[mode] = idleBg
             val btn = makeSegmentButton(getString(mode.labelRes), idleBg) { switchTheme(mode) }
@@ -422,10 +421,20 @@ class MainActivity : Activity() {
         segmentIdleBgs = idleBgs
         content.addView(segmentTrack)
 
-        content.addView(space(28))
+        content.addView(UiHelpers.space(this, 28))
 
-        content.addView(makeResetButton(getString(R.string.action_reset)) { confirmReset() })
-        content.addView(space(16))
+        content.addView(
+            UiHelpers.makeActionButton(
+                this,
+                getString(R.string.action_reset),
+                R.color.danger,
+                R.color.danger_soft,
+                textSizeSp = 14f,
+                padH = 16,
+                padV = 12
+            ) { confirmReset() }
+        )
+        content.addView(UiHelpers.space(this, 16))
         content.addView(makeVersionFooter())
 
         val contentLp = FrameLayout.LayoutParams(
@@ -486,6 +495,12 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_LAST_MSG, lastMsg)
+        outState.putBoolean(KEY_LAST_MSG_WARNING, lastMsgWarning)
+    }
+
     override fun onDestroy() {
         mainHandler.removeCallbacks(refreshRunnable)
         try {
@@ -536,12 +551,16 @@ class MainActivity : Activity() {
             }
         }
         val snap = lastSnapshot
-        pendingAction = if (snap != null && snap.shizukuRunning && !snap.shizukuApproved) {
+        pendingAction = if (snap != null && snap.shizukuRunning && snap.shizukuApproved.not()) {
             action
         } else {
             null
         }
-        if (!runAsync(action)) {
+        if (runAsync(action)) {
+            if (snap != null && snap.shizukuRunning && snap.shizukuApproved) {
+                updateThemeSegments(mode)
+            }
+        } else {
             lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
         }
     }
@@ -635,13 +654,8 @@ class MainActivity : Activity() {
             themeConflictText.visibility = if (snap.forcedDarkBySaver) View.VISIBLE else View.GONE
         }
 
-        if (prev == null || prev.themeMode != snap.themeMode) {
-            themeButtons.forEach { (mode, btn) ->
-                val selected = mode == snap.themeMode
-                btn.isSelected = selected
-                btn.setTextColor(c(if (selected) R.color.segment_active_text else R.color.text_secondary))
-                btn.background = if (selected) segmentSelectedBgs[mode] else segmentIdleBgs[mode]
-            }
+        if (prev == null || renderedThemeMode != snap.themeMode) {
+            updateThemeSegments(snap.themeMode)
         }
 
         updateHeroIcon(snap.darkNow)
@@ -667,7 +681,7 @@ class MainActivity : Activity() {
         heroIcon.contentDescription = getString(if (darkNow) R.string.icon_desc_dark else R.string.icon_desc_light)
 
         heroIcon.animate().cancel()
-        if (!animationsEnabled()) {
+        if (!UiHelpers.animationsEnabled()) {
             heroIcon.alpha = 1f
             heroIcon.setImageResource(resId)
             return
@@ -740,33 +754,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun animationsEnabled(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()
-
-    private fun attachPressScale(v: View) {
-        v.setOnTouchListener { view, ev ->
-            if (!animationsEnabled()) return@setOnTouchListener false
-            when (ev.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    view.animate().cancel()
-                    view.animate()
-                        .scaleX(0.96f)
-                        .scaleY(0.96f)
-                        .setDuration(150)
-                        .setInterpolator(DecelerateInterpolator())
-                        .start()
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    view.animate().cancel()
-                    view.animate()
-                        .scaleX(1f)
-                        .scaleY(1f)
-                        .setDuration(150)
-                        .setInterpolator(DecelerateInterpolator())
-                        .start()
-                }
-            }
-            false
+    private fun updateThemeSegments(activeMode: Core.ThemeMode?) {
+        renderedThemeMode = activeMode
+        themeButtons.forEach { (mode, btn) ->
+            val selected = mode == activeMode
+            btn.isSelected = selected
+            btn.setTextColor(c(if (selected) R.color.segment_active_text else R.color.text_secondary))
+            btn.background = if (selected) segmentSelectedBgs[mode] else segmentIdleBgs[mode]
         }
     }
 
@@ -802,7 +796,7 @@ class MainActivity : Activity() {
             isFocusable = true
             isClickable = true
             setPaddingRelative(dp(4), dp(10), dp(4), dp(10))
-            background = focusableRipple(Color.TRANSPARENT, 10)
+            background = UiHelpers.focusableRipple(this@MainActivity, Color.TRANSPARENT, 10)
         }
 
         val textCol = LinearLayout(this).apply {
@@ -835,7 +829,7 @@ class MainActivity : Activity() {
                 info.isChecked = sw.isChecked
             }
         }
-        attachPressScale(row)
+        UiHelpers.attachPressScale(row)
         row.setOnClickListener {
             val target = !sw.isChecked
             sw.isChecked = target
@@ -874,7 +868,7 @@ class MainActivity : Activity() {
                 info.isSelected = host.isSelected
             }
         }
-        attachPressScale(this)
+        UiHelpers.attachPressScale(this)
         setOnClickListener { onClick() }
     }
 
@@ -900,37 +894,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_LTR
             setTextColor(c(R.color.text_secondary))
-        }
-    }
-
-    private fun segmentDrawable(selected: Boolean): StateListDrawable {
-        val base = if (selected) {
-            GradientDrawable().apply {
-                setColor(c(R.color.segment_active_bg))
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), c(R.color.card_stroke))
-            }
-        } else {
-            rounded(Color.TRANSPARENT, 8)
-        }
-        val focused = LayerDrawable(
-            arrayOf(
-                base,
-                GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
-                    cornerRadius = dp(8).toFloat()
-                    setStroke(dp(2), c(R.color.focus_ring))
-                }
-            )
-        )
-        val rippleNormal = RippleDrawable(
-            ColorStateList.valueOf(c(R.color.accent_soft)),
-            base,
-            rounded(c(R.color.card), 8)
-        )
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), focused)
-            addState(intArrayOf(), rippleNormal)
         }
     }
 
@@ -962,163 +925,13 @@ class MainActivity : Activity() {
         lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
     }
 
-    private fun makeActionButton(label: String, textColorRes: Int, bgColorRes: Int, onClick: () -> Unit): TextView = TextView(this).apply {
-        text = label
-        textSize = 13.5f
-        minHeight = dp(48)
-        gravity = Gravity.CENTER
-        isFocusable = true
-        isClickable = true
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(c(textColorRes))
-        setPaddingRelative(dp(14), dp(10), dp(14), dp(10))
-        background = focusableRipple(c(bgColorRes), 10)
-        accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = Button::class.java.name
-            }
-        }
-        attachPressScale(this)
-        setOnClickListener { onClick() }
-    }
-
-    private fun makeResetButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
-        text = label
-        textSize = 14f
-        minHeight = dp(48)
-        gravity = Gravity.CENTER
-        isFocusable = true
-        isClickable = true
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(c(R.color.danger))
-        setPaddingRelative(dp(16), dp(12), dp(16), dp(12))
-        background = focusableRipple(c(R.color.danger_soft), 10)
-        attachPressScale(this)
-        setOnClickListener { onClick() }
-    }
-
-    private fun focusableRipple(bgColor: Int, radiusDp: Int): StateListDrawable {
-        val base = rounded(bgColor, radiusDp)
-        val focused = LayerDrawable(
-            arrayOf(
-                base,
-                GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
-                    cornerRadius = dp(radiusDp).toFloat()
-                    setStroke(dp(2), c(R.color.focus_ring))
-                }
-            )
-        )
-        val rippleNormal = RippleDrawable(
-            ColorStateList.valueOf(c(R.color.accent_soft)),
-            base,
-            rounded(c(R.color.card), radiusDp)
-        )
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), focused)
-            addState(intArrayOf(), rippleNormal)
-        }
-    }
-
-    private fun divider(): View = View(this).apply {
-        setBackgroundColor(c(R.color.divider))
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
-        )
-    }
-
-    private fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radiusDp).toFloat()
-    }
-
-    private fun space(dpVal: Int) = Space(this).apply {
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(dpVal))
-    }
-
     private fun c(resId: Int): Int = getColor(resId)
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun dp(v: Int): Int = UiHelpers.dp(this, v)
 
     companion object {
         private const val OBSERVER_DEBOUNCE_MS = 80L
-    }
-
-    private class MaxWidthLinearLayout(private val maxWidthPx: Int, context: Context) : LinearLayout(context) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val measuredW = MeasureSpec.getSize(widthMeasureSpec)
-            val newWSpec = if (measuredW > maxWidthPx) {
-                MeasureSpec.makeMeasureSpec(maxWidthPx, MeasureSpec.getMode(widthMeasureSpec))
-            } else {
-                widthMeasureSpec
-            }
-            super.onMeasure(newWSpec, heightMeasureSpec)
-        }
-    }
-
-    private class WrapRowLayout(
-        context: Context,
-        private val hGap: Int,
-        private val vGap: Int
-    ) : ViewGroup(context) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val maxW = MeasureSpec.getSize(widthMeasureSpec)
-            val availW = (maxW - paddingStart - paddingEnd).coerceAtLeast(0)
-            var x = 0
-            var y = 0
-            var rowH = 0
-            var maxLineW = 0
-
-            for (i in 0 until childCount) {
-                val child = getChildAt(i)
-                if (child.visibility == View.GONE) continue
-                measureChild(
-                    child,
-                    MeasureSpec.makeMeasureSpec(availW, MeasureSpec.AT_MOST),
-                    heightMeasureSpec
-                )
-                val cw = child.measuredWidth
-                val ch = child.measuredHeight
-                if (x > 0 && x + cw > availW) {
-                    y += rowH + vGap
-                    x = 0
-                    rowH = 0
-                }
-                x += cw + hGap
-                rowH = maxOf(rowH, ch)
-                maxLineW = maxOf(maxLineW, x - hGap)
-            }
-
-            val totalW = resolveSize(maxLineW + paddingStart + paddingEnd, widthMeasureSpec)
-            val totalH = resolveSize(y + rowH + paddingTop + paddingBottom, heightMeasureSpec)
-            setMeasuredDimension(totalW, totalH)
-        }
-
-        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-            val isRtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
-            val width = r - l
-            val availW = (width - paddingStart - paddingEnd).coerceAtLeast(0)
-            var x = 0
-            var y = paddingTop
-            var rowH = 0
-
-            for (i in 0 until childCount) {
-                val child = getChildAt(i)
-                if (child.visibility == View.GONE) continue
-                val cw = child.measuredWidth
-                val ch = child.measuredHeight
-                if (x > 0 && x + cw > availW) {
-                    y += rowH + vGap
-                    x = 0
-                    rowH = 0
-                }
-                val startX = paddingStart + x
-                val left = if (isRtl) width - startX - cw else startX
-                child.layout(left, y, left + cw, y + ch)
-                x += cw + hGap
-                rowH = maxOf(rowH, ch)
-            }
-        }
+        private const val KEY_LAST_MSG = "last_msg"
+        private const val KEY_LAST_MSG_WARNING = "last_msg_warning"
     }
 }

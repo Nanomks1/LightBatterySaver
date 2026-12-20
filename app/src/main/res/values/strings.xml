@@ -54,6 +54,7 @@
     <string name="tile_light_allowed">Allowed</string>
     <string name="tile_light_default">Default</string>
     <string name="tile_light_updating">Updating…</string>
+    <string name="tile_light_toggle_saver">Toggle Saver</string>
 
     <string name="msg_perm_missing">Missing WRITE_SECURE_SETTINGS permission. Start Porter / Shizuku to grant it.</string>
     <string name="msg_saved">Saved and verified.</string>

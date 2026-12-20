@@ -87,6 +87,9 @@ object Core {
         val saverOn = isBatterySaverOn(ctx)
         val shizukuUp = isShizukuRunning()
         val shizukuPerm = shizukuUp && hasShizukuPermissionUnsafe()
+        if (shizukuPerm && cachedUiModeService == null) {
+            runCatching { getUiModeService() }
+        }
         val darkNow = isSystemDarkNow(ctx)
         val uim = ctx.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
         val nm = uim?.nightMode
