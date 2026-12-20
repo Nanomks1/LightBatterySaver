@@ -77,7 +77,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        applySystemBars()
 
         val root = ScrollView(this).apply {
             setBackgroundColor(c(R.color.bg))
@@ -188,10 +187,9 @@ class MainActivity : Activity() {
         ) { checked ->
             pulseIcon()
             val action = {
-                val msg = Core.setLightAllowed(this, checked)
-                postMessage(msg)
+                postMessage(Core.setLightAllowed(this, checked))
             }
-            pendingAction = action
+            pendingAction = if (!Core.hasPermission(this) && Core.isShizukuRunning()) action else null
             runAsync(action)
         }
 
@@ -202,10 +200,9 @@ class MainActivity : Activity() {
             "Disables forced dimming outdoors"
         ) { checked ->
             val action = {
-                val msg = Core.setFlag(this, Core.FLAG_BRIGHTNESS_DISABLED, if (checked) "true" else null)
-                postMessage(msg)
+                postMessage(Core.setFlag(this, Core.FLAG_BRIGHTNESS_DISABLED, if (checked) "true" else null))
             }
-            pendingAction = action
+            pendingAction = if (!Core.hasPermission(this) && Core.isShizukuRunning()) action else null
             runAsync(action)
         }
 
@@ -216,10 +213,9 @@ class MainActivity : Activity() {
             "Reduces visual overhead when low on battery"
         ) { checked ->
             val action = {
-                val msg = Core.setFlag(this, Core.FLAG_ANIMATION_DISABLED, if (checked) "true" else null)
-                postMessage(msg)
+                postMessage(Core.setFlag(this, Core.FLAG_ANIMATION_DISABLED, if (checked) "true" else null))
             }
-            pendingAction = action
+            pendingAction = if (!Core.hasPermission(this) && Core.isShizukuRunning()) action else null
             runAsync(action)
         }
 
@@ -230,10 +226,9 @@ class MainActivity : Activity() {
             "Extra saving for haptic motor"
         ) { checked ->
             val action = {
-                val msg = Core.setFlag(this, Core.FLAG_VIBRATION_DISABLED, if (checked) "true" else null)
-                postMessage(msg)
+                postMessage(Core.setFlag(this, Core.FLAG_VIBRATION_DISABLED, if (checked) "true" else null))
             }
-            pendingAction = action
+            pendingAction = if (!Core.hasPermission(this) && Core.isShizukuRunning()) action else null
             runAsync(action)
         }
 
@@ -267,15 +262,19 @@ class MainActivity : Activity() {
             val action = {
                 postMessage(Core.resetAll(this))
             }
-            pendingAction = action
+            pendingAction = if (!Core.hasPermission(this) && Core.isShizukuRunning()) action else null
             runAsync(action)
         }
         content.addView(resetBtn)
 
         root.addView(content)
         setContentView(root)
+        root.post { applySystemBars() }
 
-        Shizuku.addRequestPermissionResultListener(permListener)
+        try {
+            Shizuku.addRequestPermissionResultListener(permListener)
+        } catch (_: Throwable) {
+        }
 
         // Subtle entrance stagger animation
         listOf(header, statusCard, mainCard, themeCard, resetBtn).forEachIndexed { idx, v ->
@@ -293,7 +292,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        registerReceiver(powerReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+        val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(powerReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(powerReceiver, filter)
+        }
         refreshUi()
     }
 
@@ -316,10 +320,9 @@ class MainActivity : Activity() {
     private fun switchTheme(mode: Core.ThemeMode) {
         pulseIcon()
         val action = {
-            val msg = Core.setSystemTheme(mode)
-            postMessage(msg)
+            postMessage(Core.setSystemTheme(mode))
         }
-        pendingAction = action
+        pendingAction = if (Core.isShizukuRunning() && !Core.hasShizukuPermission()) action else null
         runAsync(action)
     }
 
@@ -329,6 +332,7 @@ class MainActivity : Activity() {
 
     private fun postMessage(msg: String) {
         runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
             lastMsg = msg
             refreshUi()
         }
@@ -388,18 +392,21 @@ class MainActivity : Activity() {
     }
 
     private fun applySystemBars() {
-        val dark = Core.isSystemDarkNow(this)
-        window.statusBarColor = c(R.color.bg)
-        window.navigationBarColor = c(R.color.bg)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            @Suppress("DEPRECATION")
-            val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = if (dark) 0 else flags
+        try {
+            val dark = Core.isSystemDarkNow(this)
+            window.statusBarColor = c(R.color.bg)
+            window.navigationBarColor = c(R.color.bg)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                @Suppress("DEPRECATION")
+                val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = if (dark) 0 else flags
+            }
+        } catch (_: Throwable) {
         }
     }
 
