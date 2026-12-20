@@ -16,6 +16,15 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ThemeTrampolineActivity"
+            android:configChanges="uiMode|screenSize|smallestScreenSize|screenLayout|orientation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.TransparentTrampoline" />
+
         <service
             android:name=".LightTile"
             android:exported="true"

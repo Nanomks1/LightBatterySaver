@@ -10,7 +10,9 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.database.ContentObserver
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
@@ -45,21 +47,41 @@ class MainActivity : Activity() {
     private lateinit var heroIcon: ImageView
     private lateinit var lightRow: SwitchRow
     private lateinit var brightnessRow: SwitchRow
-    private lateinit var animRow: SwitchRow
-    private lateinit var vibRow: SwitchRow
     private lateinit var themeStateText: TextView
     private lateinit var themeConflictText: TextView
     private lateinit var shizukuText: TextView
     private lateinit var themeButtons: Map<Core.ThemeMode, TextView>
 
+    private lateinit var permReadyBg: Drawable
+    private lateinit var permNeededBg: Drawable
+    private lateinit var saverOnBg: Drawable
+    private lateinit var saverOffBg: Drawable
+    private lateinit var msgInfoBg: Drawable
+    private lateinit var msgWarnBg: Drawable
+    private lateinit var segmentSelectedBgs: Map<Core.ThemeMode, Drawable>
+    private lateinit var segmentIdleBgs: Map<Core.ThemeMode, Drawable>
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val actionInFlight = AtomicBoolean(false)
+    private val refreshQueued = AtomicBoolean(false)
 
+    private var lastSnapshot: Core.UiSnapshot? = null
     private var lastMsg = ""
     private var lastMsgWarning = false
     private var lastDarkNow: Boolean? = null
     private var pendingAction: (() -> Unit)? = null
     private var pendingToken = 0L
+
+    private val refreshRunnable = Runnable {
+        refreshQueued.set(false)
+        val appCtx = applicationContext
+        Core.exec.execute {
+            val snap = Core.loadSnapshot(appCtx)
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed) applySnapshot(snap)
+            }
+        }
+    }
 
     private data class SwitchRow(
         val container: LinearLayout,
@@ -72,17 +94,19 @@ class MainActivity : Activity() {
         if (requestCode != Core.SHIZUKU_REQ_CODE) return@OnRequestPermissionResultListener
         val action = pendingAction
         pendingAction = null
+        Core.clearBinderCache()
         if (grantResult == PackageManager.PERMISSION_GRANTED) {
+            val appCtx = applicationContext
             runAsync {
-                val grantMsg = if (!Core.hasPermission(this)) {
-                    Core.grantViaShizuku(this, false)
+                val grantMsg = if (!Core.hasPermission(appCtx)) {
+                    Core.grantViaShizuku(appCtx, false)
                 } else {
                     ""
                 }
                 if (action != null) {
                     action()
                 } else {
-                    postMessage(grantMsg.ifEmpty { getString(R.string.msg_shizuku_approved) }, isWarning = false)
+                    postMessage(grantMsg.ifEmpty { appCtx.getString(R.string.msg_shizuku_approved) }, isWarning = false)
                 }
             }
         } else {
@@ -91,28 +115,37 @@ class MainActivity : Activity() {
     }
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
-        mainHandler.post { if (!isFinishing && !isDestroyed) refreshUi() }
+        Core.clearBinderCache()
+        scheduleRefresh(0L)
     }
 
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         pendingAction = null
-        mainHandler.post { if (!isFinishing && !isDestroyed) refreshUi() }
+        Core.clearBinderCache()
+        scheduleRefresh(0L)
     }
 
     private val constantsObserver = object : ContentObserver(mainHandler) {
         override fun onChange(selfChange: Boolean) {
-            if (!isFinishing && !isDestroyed) refreshUi()
+            scheduleRefresh(OBSERVER_DEBOUNCE_MS)
         }
     }
 
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            refreshUi()
+            scheduleRefresh(0L)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        permReadyBg = rounded(c(R.color.success_soft), 99)
+        permNeededBg = rounded(c(R.color.danger_soft), 99)
+        saverOnBg = rounded(c(R.color.accent_soft), 99)
+        saverOffBg = rounded(c(R.color.btn_secondary_bg), 99)
+        msgInfoBg = rounded(c(R.color.accent_soft), 10)
+        msgWarnBg = rounded(c(R.color.danger_soft), 10)
 
         val root = ScrollView(this).apply {
             setBackgroundColor(c(R.color.bg))
@@ -261,28 +294,6 @@ class MainActivity : Activity() {
                 Core.setFlag(this, Core.FLAG_BRIGHTNESS_DISABLED, if (target) "true" else null)
             }
         }
-        policyCard.addView(divider())
-
-        animRow = addSwitchRow(
-            policyCard,
-            getString(R.string.switch_anim_title),
-            getString(R.string.switch_anim_sub)
-        ) { target ->
-            executePolicyChange {
-                Core.setFlag(this, Core.FLAG_ANIMATION_DISABLED, if (target) "true" else null)
-            }
-        }
-        policyCard.addView(divider())
-
-        vibRow = addSwitchRow(
-            policyCard,
-            getString(R.string.switch_vib_title),
-            getString(R.string.switch_vib_sub)
-        ) { target ->
-            executePolicyChange {
-                Core.setFlag(this, Core.FLAG_VIBRATION_DISABLED, if (target) "true" else null)
-            }
-        }
         content.addView(policyCard)
 
         content.addView(space(24))
@@ -320,21 +331,29 @@ class MainActivity : Activity() {
             background = rounded(c(R.color.segment_track), 10)
         }
         val btnMap = LinkedHashMap<Core.ThemeMode, TextView>()
-        Core.ThemeMode.values().forEachIndexed { idx, mode ->
-            val btn = makeSegmentButton(getString(mode.labelRes)) { switchTheme(mode) }
+        val selectedBgs = LinkedHashMap<Core.ThemeMode, Drawable>()
+        val idleBgs = LinkedHashMap<Core.ThemeMode, Drawable>()
+        val modes = Core.ThemeMode.values()
+        modes.forEachIndexed { idx, mode ->
+            val selBg = segmentDrawable(selected = true)
+            val idleBg = segmentDrawable(selected = false)
+            selectedBgs[mode] = selBg
+            idleBgs[mode] = idleBg
+            val btn = makeSegmentButton(getString(mode.labelRes), idleBg) { switchTheme(mode) }
             val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (idx < Core.ThemeMode.values().lastIndex) marginEnd = dp(4)
+                if (idx < modes.lastIndex) marginEnd = dp(4)
             }
             segmentTrack.addView(btn, lp)
             btnMap[mode] = btn
         }
         themeButtons = btnMap
+        segmentSelectedBgs = selectedBgs
+        segmentIdleBgs = idleBgs
         content.addView(segmentTrack)
 
         content.addView(space(28))
 
-        val resetBtn = makeResetButton(getString(R.string.action_reset)) { confirmReset() }
-        content.addView(resetBtn)
+        content.addView(makeResetButton(getString(R.string.action_reset)) { confirmReset() })
 
         val contentLp = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -373,7 +392,7 @@ class MainActivity : Activity() {
             registerReceiver(powerReceiver, filter)
         }
         applySystemBars()
-        refreshUi()
+        scheduleRefresh(0L)
     }
 
     override fun onPause() {
@@ -385,6 +404,8 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        mainHandler.removeCallbacks(refreshRunnable)
+        refreshQueued.set(false)
         try {
             contentResolver.unregisterContentObserver(constantsObserver)
         } catch (_: Throwable) {
@@ -393,6 +414,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(refreshRunnable)
         try {
             Shizuku.removeRequestPermissionResultListener(permListener)
             Shizuku.removeBinderReceivedListener(binderReceivedListener)
@@ -400,6 +422,16 @@ class MainActivity : Activity() {
         } catch (_: Throwable) {
         }
         super.onDestroy()
+    }
+
+    private fun scheduleRefresh(delayMs: Long) {
+        if (delayMs > 0L) {
+            mainHandler.removeCallbacks(refreshRunnable)
+            refreshQueued.set(true)
+            mainHandler.postDelayed(refreshRunnable, delayMs)
+        } else if (refreshQueued.compareAndSet(false, true)) {
+            mainHandler.post(refreshRunnable)
+        }
     }
 
     private fun executePolicyChange(op: () -> Core.ActionResult) {
@@ -410,12 +442,15 @@ class MainActivity : Activity() {
                 postMessage(res.message, isWarning = res.isWarning || !res.ok)
             }
         }
-        if (!Core.hasPermission(this) && Core.isShizukuRunning() && !Core.hasShizukuPermission()) {
-            pendingAction = action
+        val snap = lastSnapshot
+        pendingAction = if (snap != null && !snap.hasPermission && snap.shizukuRunning && !snap.shizukuApproved) {
+            action
         } else {
-            pendingAction = null
+            null
         }
-        if (!runAsync(action)) refreshUi()
+        if (!runAsync(action)) {
+            lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
+        }
     }
 
     private fun switchTheme(mode: Core.ThemeMode) {
@@ -426,12 +461,15 @@ class MainActivity : Activity() {
                 postMessage(res.message, isWarning = res.isWarning || !res.ok)
             }
         }
-        if (Core.isShizukuRunning() && !Core.hasShizukuPermission()) {
-            pendingAction = action
+        val snap = lastSnapshot
+        pendingAction = if (snap != null && snap.shizukuRunning && !snap.shizukuApproved) {
+            action
         } else {
-            pendingAction = null
+            null
         }
-        if (!runAsync(action)) refreshUi()
+        if (!runAsync(action)) {
+            lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
+        }
     }
 
     private fun confirmReset() {
@@ -449,86 +487,94 @@ class MainActivity : Activity() {
 
     private fun runAsync(block: () -> Unit): Boolean {
         if (!actionInFlight.compareAndSet(false, true)) return false
-        Thread {
+        Core.exec.execute {
             try {
                 block()
             } finally {
                 actionInFlight.set(false)
             }
-        }.apply {
-            isDaemon = true
-            start()
         }
         return true
     }
 
     private fun postMessage(msg: String, isWarning: Boolean) {
-        mainHandler.post {
-            if (isFinishing || isDestroyed) return@post
-            lastMsg = msg
-            lastMsgWarning = isWarning
-            refreshUi()
+        val appCtx = applicationContext
+        Core.exec.execute {
+            val snap = Core.loadSnapshot(appCtx)
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                lastMsg = msg
+                lastMsgWarning = isWarning
+                applySnapshot(snap)
+            }
         }
     }
 
-    private fun refreshUi() {
-        val hasPerm = Core.hasPermission(this)
-        val saverOn = Core.isBatterySaverOn(this)
-        val shizukuUp = Core.isShizukuRunning()
-        val shizukuPerm = Core.hasShizukuPermission()
+    private fun applySnapshot(snap: Core.UiSnapshot) {
+        val prev = lastSnapshot
+        lastSnapshot = snap
 
-        styleBadge(
-            statusPill,
-            getString(if (hasPerm) R.string.badge_perm_ready else R.string.badge_perm_needed),
-            if (hasPerm) R.color.success_soft else R.color.danger_soft,
-            if (hasPerm) R.color.success else R.color.danger
-        )
-        styleBadge(
-            saverBadge,
-            getString(if (saverOn) R.string.badge_saver_on else R.string.badge_saver_off),
-            if (saverOn) R.color.accent_soft else R.color.btn_secondary_bg,
-            if (saverOn) R.color.accent_text else R.color.btn_secondary_text
-        )
-
-        shizukuText.text = when {
-            shizukuUp && shizukuPerm -> getString(R.string.shizuku_connected)
-            shizukuUp -> getString(R.string.shizuku_pending)
-            else -> getString(R.string.shizuku_stopped)
+        if (prev == null || prev.hasPermission != snap.hasPermission) {
+            statusPill.text = getString(if (snap.hasPermission) R.string.badge_perm_ready else R.string.badge_perm_needed)
+            statusPill.setTextColor(c(if (snap.hasPermission) R.color.success else R.color.danger))
+            statusPill.background = if (snap.hasPermission) permReadyBg else permNeededBg
         }
 
-        val raw = Core.currentRawOrNull(this)
-        rawValueText.text = when {
-            raw == null -> getString(R.string.msg_read_denied)
-            raw.isEmpty() -> getString(R.string.raw_constants_empty)
-            else -> raw
+        if (prev == null || prev.saverOn != snap.saverOn) {
+            saverBadge.text = getString(if (snap.saverOn) R.string.badge_saver_on else R.string.badge_saver_off)
+            saverBadge.setTextColor(c(if (snap.saverOn) R.color.accent_text else R.color.btn_secondary_text))
+            saverBadge.background = if (snap.saverOn) saverOnBg else saverOffBg
         }
 
-        setSwitchState(lightRow, Core.isLightAllowed(this))
-        setSwitchState(brightnessRow, Core.isFlagTrue(this, Core.FLAG_BRIGHTNESS_DISABLED))
-        setSwitchState(animRow, Core.isFlagTrue(this, Core.FLAG_ANIMATION_DISABLED))
-        setSwitchState(vibRow, Core.isFlagTrue(this, Core.FLAG_VIBRATION_DISABLED))
-
-        val darkNow = Core.isSystemDarkNow(this)
-        val nowLabel = getString(if (darkNow) R.string.theme_dark else R.string.theme_light)
-        themeStateText.text = getString(R.string.theme_summary, nowLabel, Core.currentThemeLabel(this))
-        themeConflictText.visibility = if (Core.isDarkModeForcedBySaver(this)) View.VISIBLE else View.GONE
-
-        val activeMode = Core.currentThemeMode(this)
-        themeButtons.forEach { (mode, btn) ->
-            val selected = mode == activeMode
-            btn.isSelected = selected
-            btn.setTextColor(c(if (selected) R.color.segment_active_text else R.color.text_secondary))
-            btn.background = segmentDrawable(selected)
+        if (prev == null || prev.shizukuRunning != snap.shizukuRunning || prev.shizukuApproved != snap.shizukuApproved) {
+            shizukuText.text = when {
+                snap.shizukuRunning && snap.shizukuApproved -> getString(R.string.shizuku_connected)
+                snap.shizukuRunning -> getString(R.string.shizuku_pending)
+                else -> getString(R.string.shizuku_stopped)
+            }
         }
 
-        updateHeroIcon(darkNow)
+        if (prev == null || prev.rawConstants != snap.rawConstants) {
+            rawValueText.text = when {
+                snap.rawConstants == null -> getString(R.string.msg_read_denied)
+                snap.rawConstants.isEmpty() -> getString(R.string.raw_constants_empty)
+                else -> snap.rawConstants
+            }
+        }
+
+        if (prev == null || prev.lightAllowed != snap.lightAllowed) {
+            setSwitchState(lightRow, snap.lightAllowed)
+        }
+        if (prev == null || prev.brightnessManual != snap.brightnessManual) {
+            setSwitchState(brightnessRow, snap.brightnessManual)
+        }
+
+        if (prev == null || prev.darkNow != snap.darkNow || prev.themeLabel != snap.themeLabel) {
+            val nowLabel = getString(if (snap.darkNow) R.string.theme_dark else R.string.theme_light)
+            themeStateText.text = getString(R.string.theme_summary, nowLabel, snap.themeLabel)
+        }
+
+        if (prev == null || prev.forcedDarkBySaver != snap.forcedDarkBySaver) {
+            themeConflictText.visibility = if (snap.forcedDarkBySaver) View.VISIBLE else View.GONE
+        }
+
+        if (prev == null || prev.themeMode != snap.themeMode) {
+            themeButtons.forEach { (mode, btn) ->
+                val selected = mode == snap.themeMode
+                btn.isSelected = selected
+                btn.setTextColor(c(if (selected) R.color.segment_active_text else R.color.text_secondary))
+                btn.background = if (selected) segmentSelectedBgs[mode] else segmentIdleBgs[mode]
+            }
+        }
+
+        updateHeroIcon(snap.darkNow)
 
         if (lastMsg.isNotEmpty()) {
             msgText.text = lastMsg
             msgText.setTextColor(c(if (lastMsgWarning) R.color.danger else R.color.accent_text))
-            msgText.background = rounded(c(if (lastMsgWarning) R.color.danger_soft else R.color.accent_soft), 10)
-            msgText.visibility = View.VISIBLE
-        } else {
+            msgText.background = if (lastMsgWarning) msgWarnBg else msgInfoBg
+            if (msgText.visibility != View.VISIBLE) msgText.visibility = View.VISIBLE
+        } else if (msgText.visibility != View.GONE) {
             msgText.visibility = View.GONE
         }
     }
@@ -537,8 +583,7 @@ class MainActivity : Activity() {
         if (lastDarkNow == darkNow) return
         lastDarkNow = darkNow
         val resId = if (darkNow) R.drawable.ic_moon else R.drawable.ic_sun
-        val desc = getString(if (darkNow) R.string.icon_desc_dark else R.string.icon_desc_light)
-        heroIcon.contentDescription = desc
+        heroIcon.contentDescription = getString(if (darkNow) R.string.icon_desc_dark else R.string.icon_desc_light)
 
         heroIcon.animate().cancel()
         if (!animationsEnabled()) {
@@ -657,12 +702,6 @@ class MainActivity : Activity() {
         setPaddingRelative(dp(10), dp(5), dp(10), dp(5))
     }
 
-    private fun styleBadge(tv: TextView, label: String, bgRes: Int, fgRes: Int) {
-        tv.text = label
-        tv.setTextColor(c(fgRes))
-        tv.background = rounded(c(bgRes), 99)
-    }
-
     private fun addSwitchRow(
         parent: LinearLayout,
         title: String,
@@ -682,7 +721,7 @@ class MainActivity : Activity() {
             isFocusable = true
             isClickable = true
             setPaddingRelative(dp(4), dp(10), dp(4), dp(10))
-            background = focusableRipple(android.graphics.Color.TRANSPARENT, 10)
+            background = focusableRipple(Color.TRANSPARENT, 10)
         }
 
         val textCol = LinearLayout(this).apply {
@@ -728,7 +767,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun makeSegmentButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+    private fun makeSegmentButton(label: String, initialBg: Drawable, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         textSize = 14f
         minHeight = dp(48)
@@ -738,7 +777,7 @@ class MainActivity : Activity() {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(c(R.color.text_secondary))
         setPaddingRelative(dp(8), dp(10), dp(8), dp(10))
-        background = segmentDrawable(false)
+        background = initialBg
         attachPressScale(this)
         setOnClickListener { onClick() }
     }
@@ -751,13 +790,13 @@ class MainActivity : Activity() {
                 setStroke(dp(1), c(R.color.card_stroke))
             }
         } else {
-            rounded(android.graphics.Color.TRANSPARENT, 8)
+            rounded(Color.TRANSPARENT, 8)
         }
         val focused = LayerDrawable(
             arrayOf(
                 base,
                 GradientDrawable().apply {
-                    setColor(android.graphics.Color.TRANSPARENT)
+                    setColor(Color.TRANSPARENT)
                     cornerRadius = dp(8).toFloat()
                     setStroke(dp(2), c(R.color.focus_ring))
                 }
@@ -795,7 +834,7 @@ class MainActivity : Activity() {
             arrayOf(
                 base,
                 GradientDrawable().apply {
-                    setColor(android.graphics.Color.TRANSPARENT)
+                    setColor(Color.TRANSPARENT)
                     cornerRadius = dp(radiusDp).toFloat()
                     setStroke(dp(2), c(R.color.focus_ring))
                 }
@@ -832,6 +871,10 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+    companion object {
+        private const val OBSERVER_DEBOUNCE_MS = 80L
+    }
+
     private class MaxWidthLinearLayout(private val maxWidthPx: Int, context: Context) : LinearLayout(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val measuredW = MeasureSpec.getSize(widthMeasureSpec)
@@ -844,7 +887,6 @@ class MainActivity : Activity() {
         }
     }
 
-    // Wraps status badges cleanly on narrow widths or large font scales in both LTR and RTL.
     private class WrapRowLayout(
         context: Context,
         private val hGap: Int,

@@ -1,9 +1,12 @@
 package com.local.lightbs
 
+import android.app.PendingIntent
+import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import java.util.concurrent.atomic.AtomicBoolean
@@ -13,71 +16,111 @@ class ThemeTile : TileService() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile
+    private var cachedReady = false
+    @Volatile
     private var lastKnownMode: Core.ThemeMode? = null
+    @Volatile
+    private var cachedBlockedBySaver = false
+    @Volatile
+    private var lastTapMs = 0L
 
     override fun onStartListening() {
-        lastKnownMode = Core.currentThemeMode(this)
-        refresh(busy = false, blockedBySaver = false)
+        val appCtx = applicationContext
+        Core.exec.execute {
+            val ready = Core.isShizukuRunning() && Core.hasShizukuPermission()
+            val mode = Core.currentThemeMode(appCtx)
+            val blocked = mode == Core.ThemeMode.LIGHT && Core.isDarkModeForcedBySaver(appCtx)
+            cachedReady = ready
+            lastKnownMode = mode
+            cachedBlockedBySaver = blocked
+            val dark = isEffectiveDark(mode, blocked)
+            mainHandler.post { applyTile(ready, dark, busy = false, blockedBySaver = blocked) }
+        }
     }
 
     override fun onClick() {
-        val ctx = applicationContext
-        if (!Core.isShizukuRunning() || !Core.hasShizukuPermission()) {
+        if (!cachedReady) {
             Core.openAppFromTile(this)
             return
         }
-        if (!inFlight.compareAndSet(false, true)) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTapMs < TAP_COOLDOWN_MS) return
+        lastTapMs = now
 
-        val currentDark = when (lastKnownMode ?: Core.currentThemeMode(ctx)) {
-            Core.ThemeMode.DARK -> true
-            Core.ThemeMode.LIGHT -> false
-            else -> Core.isSystemDarkNow(ctx)
-        }
+        val currentDark = isEffectiveDark(lastKnownMode, cachedBlockedBySaver)
         val target = if (currentDark) Core.ThemeMode.LIGHT else Core.ThemeMode.DARK
 
-        refresh(busy = true, blockedBySaver = false)
-        Thread {
-            var blocked = false
-            try {
-                val res = Core.setSystemTheme(ctx, target, requestIfNeeded = false)
-                if (res.ok) {
-                    lastKnownMode = target
-                    blocked = target == Core.ThemeMode.LIGHT && Core.isDarkModeForcedBySaver(ctx)
-                }
-            } finally {
-                inFlight.set(false)
-                mainHandler.post {
-                    refresh(busy = false, blockedBySaver = blocked)
+        // Skip the trampoline on lockscreen to avoid waking or flashing an activity.
+        if (isLocked) {
+            if (!inFlight.compareAndSet(false, true)) return
+            val appCtx = applicationContext
+            applyTile(ready = true, dark = currentDark, busy = true, blockedBySaver = false)
+            Core.exec.execute {
+                try {
+                    val res = Core.setSystemTheme(appCtx, target, requestIfNeeded = false)
+                    val blocked = res.ok && target == Core.ThemeMode.LIGHT && Core.isDarkModeForcedBySaver(appCtx)
+                    if (res.ok) lastKnownMode = target
+                    cachedBlockedBySaver = blocked
+                    val effectiveDark = isEffectiveDark(lastKnownMode, blocked)
+                    mainHandler.post { applyTile(ready = true, dark = effectiveDark, busy = false, blockedBySaver = blocked) }
+                } finally {
+                    inFlight.set(false)
                 }
             }
-        }.apply {
-            isDaemon = true
-            start()
+            return
+        }
+
+        val blockedNext = target == Core.ThemeMode.LIGHT && cachedBlockedBySaver
+        lastKnownMode = target
+        applyTile(ready = true, dark = isEffectiveDark(target, blockedNext), busy = true, blockedBySaver = blockedNext)
+        launchTrampoline(target)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun launchTrampoline(target: Core.ThemeMode) {
+        val intent = Intent(this, ThemeTrampolineActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            putExtra(ThemeTrampolineActivity.EXTRA_MODE, target.name)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val pi = PendingIntent.getActivity(
+                this,
+                TRAMPOLINE_REQ_CODE,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            startActivityAndCollapse(pi)
+        } else {
+            startActivityAndCollapse(intent)
         }
     }
 
-    private fun refresh(busy: Boolean, blockedBySaver: Boolean) {
-        val t = qsTile ?: return
-        val ready = Core.isShizukuRunning() && Core.hasShizukuPermission()
-        val effectiveDark = when {
-            blockedBySaver -> true
-            lastKnownMode == Core.ThemeMode.DARK -> true
-            lastKnownMode == Core.ThemeMode.LIGHT -> false
-            else -> Core.isSystemDarkNow(this)
-        }
+    private fun isEffectiveDark(mode: Core.ThemeMode?, blockedBySaver: Boolean): Boolean = when {
+        blockedBySaver -> true
+        mode == Core.ThemeMode.DARK -> true
+        mode == Core.ThemeMode.LIGHT -> false
+        else -> Core.isSystemDarkNow(this)
+    }
 
+    private fun applyTile(ready: Boolean, dark: Boolean, busy: Boolean, blockedBySaver: Boolean) {
+        val t = qsTile ?: return
         t.label = getString(R.string.tile_theme_label)
-        t.icon = Icon.createWithResource(this, if (effectiveDark) R.drawable.ic_moon else R.drawable.ic_sun)
+        t.icon = Icon.createWithResource(this, if (dark) R.drawable.ic_moon else R.drawable.ic_sun)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             t.subtitle = when {
                 busy -> getString(R.string.theme_switching)
                 !ready -> getString(R.string.tile_theme_start_porter)
                 blockedBySaver -> getString(R.string.tile_theme_blocked)
-                effectiveDark -> getString(R.string.theme_dark)
+                dark -> getString(R.string.theme_dark)
                 else -> getString(R.string.theme_light)
             }
         }
-        t.state = if (ready && effectiveDark) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        t.state = if (ready && dark) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         t.updateTile()
+    }
+
+    companion object {
+        private const val TRAMPOLINE_REQ_CODE = 201
+        private const val TAP_COOLDOWN_MS = 600L
     }
 }

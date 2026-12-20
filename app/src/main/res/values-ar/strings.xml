@@ -25,10 +25,6 @@
     <string name="switch_light_sub">يمنع موفّر البطارية من فرض الوضع الداكن</string>
     <string name="switch_brightness_title">الإبقاء على السطوع اليدوي أثناء موفّر البطارية</string>
     <string name="switch_brightness_sub">يوقف خفض السطوع التلقائي خارج المنزل</string>
-    <string name="switch_anim_title">إيقاف الحركات أثناء موفّر البطارية</string>
-    <string name="switch_anim_sub">يقلّل استهلاك الرسوم عند انخفاض البطارية</string>
-    <string name="switch_vib_title">إيقاف الاهتزاز أثناء موفّر البطارية</string>
-    <string name="switch_vib_sub">يوقف الاهتزاز أثناء تشغيل موفّر البطارية فقط، ولا يغيّر وضع الرنين أو الصوت.</string>
 
     <string name="section_theme">مظهر النظام</string>
     <string name="theme_summary">الحالي: %1$s · الوضع: %2$s (عبر Porter / Shizuku)</string>
@@ -42,7 +38,7 @@
 
     <string name="action_reset">إعادة ضبط قيم LBS</string>
     <string name="reset_confirm_title">إعادة ضبط قيم LBS؟</string>
-    <string name="reset_confirm_body">سيتم حذف المفاتيح الأربعة التي يديرها LBS فقط من battery_saver_constants، مع إبقاء بقية إعدادات النظام كما هي.</string>
+    <string name="reset_confirm_body">سيتم حذف مفاتيح LBS فقط (بما في ذلك مفاتيح الحركة والاهتزاز القديمة إن وُجدت) من battery_saver_constants، مع إبقاء بقية إعدادات النظام كما هي.</string>
     <string name="reset_confirm_positive">إعادة الضبط</string>
     <string name="action_cancel">إلغاء</string>
 
@@ -60,7 +56,7 @@
     <string name="msg_saved">تم الحفظ والتحقق.</string>
     <string name="msg_saved_unchanged">القيمة مضبوطة مسبقًا.</string>
     <string name="msg_not_sticky">تمت الكتابة لكن النظام لم يحتفظ بالقيمة.</string>
-    <string name="msg_toggle_saver">أوقف موفّر البطارية وأعد تشغيله لتطبيق تغيير المظهر.</string>
+    <string name="msg_toggle_saver">أوقف موفّر البطارية وأعد تشغيله لتطبيق التغيير.</string>
     <string name="msg_write_failed">فشلت الكتابة: %1$s</string>
     <string name="msg_reset_done">تم مسح قيم LBS فقط مع إبقاء بقية إعدادات النظام.</string>
     <string name="msg_reset_unchanged">لا توجد قيم مخصّصة لـ LBS حاليًا.</string>

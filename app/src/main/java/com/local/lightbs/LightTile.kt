@@ -12,37 +12,55 @@ class LightTile : TileService() {
     private val inFlight = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    @Volatile
+    private var cachedHasPerm = false
+    @Volatile
+    private var cachedActive = false
+
     override fun onStartListening() {
-        refresh(busy = false)
+        val appCtx = applicationContext
+        Core.exec.execute {
+            val hasPerm = Core.hasPermission(appCtx)
+            val active = if (hasPerm) Core.isLightAllowed(appCtx) else false
+            cachedHasPerm = hasPerm
+            cachedActive = active
+            mainHandler.post { applyTile(hasPerm, active, busy = false) }
+        }
     }
 
     override fun onClick() {
-        val ctx = applicationContext
-        if (!Core.hasPermission(ctx)) {
+        if (!cachedHasPerm) {
             Core.openAppFromTile(this)
             return
         }
         if (!inFlight.compareAndSet(false, true)) return
 
-        val target = !Core.isLightAllowed(ctx)
-        refresh(busy = true)
-        Thread {
+        val appCtx = applicationContext
+        val target = !cachedActive
+        applyTile(hasPerm = true, active = cachedActive, busy = true)
+        Core.exec.execute {
             try {
-                Core.setLightAllowed(ctx, target, requestIfNeeded = false)
+                val hasPerm = Core.hasPermission(appCtx)
+                if (!hasPerm) {
+                    cachedHasPerm = false
+                    mainHandler.post {
+                        applyTile(hasPerm = false, active = false, busy = false)
+                        Core.openAppFromTile(this)
+                    }
+                    return@execute
+                }
+                Core.setLightAllowed(appCtx, target, requestIfNeeded = false)
+                val nowActive = Core.isLightAllowed(appCtx)
+                cachedActive = nowActive
+                mainHandler.post { applyTile(hasPerm = true, active = nowActive, busy = false) }
             } finally {
                 inFlight.set(false)
-                mainHandler.post { refresh(busy = false) }
             }
-        }.apply {
-            isDaemon = true
-            start()
         }
     }
 
-    private fun refresh(busy: Boolean) {
+    private fun applyTile(hasPerm: Boolean, active: Boolean, busy: Boolean) {
         val t = qsTile ?: return
-        val hasPerm = Core.hasPermission(this)
-        val active = Core.isLightAllowed(this)
         t.label = getString(R.string.tile_light_label)
         t.icon = Icon.createWithResource(this, if (active || !hasPerm) R.drawable.ic_sun else R.drawable.ic_moon)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -53,11 +71,7 @@ class LightTile : TileService() {
                 else -> getString(R.string.tile_light_default)
             }
         }
-        t.state = when {
-            !hasPerm -> Tile.STATE_INACTIVE
-            active -> Tile.STATE_ACTIVE
-            else -> Tile.STATE_INACTIVE
-        }
+        t.state = if (hasPerm && active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         t.updateTile()
     }
 }

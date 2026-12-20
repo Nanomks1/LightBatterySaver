@@ -25,10 +25,6 @@
     <string name="switch_light_sub">Stops Battery Saver from forcing dark mode</string>
     <string name="switch_brightness_title">Keep manual brightness in Battery Saver</string>
     <string name="switch_brightness_sub">Disables automatic screen dimming outdoors</string>
-    <string name="switch_anim_title">Turn off animations in Battery Saver</string>
-    <string name="switch_anim_sub">Reduces motion overhead on low battery</string>
-    <string name="switch_vib_title">Turn off vibration in Battery Saver</string>
-    <string name="switch_vib_sub">Only pauses haptics while Battery Saver is active. Does not change ringer or sound mode.</string>
 
     <string name="section_theme">System Theme</string>
     <string name="theme_summary">Now: %1$s · Setting: %2$s (uses Porter / Shizuku)</string>
@@ -42,7 +38,7 @@
 
     <string name="action_reset">Reset LBS overrides</string>
     <string name="reset_confirm_title">Reset LBS overrides?</string>
-    <string name="reset_confirm_body">Only the 4 flags managed by LBS will be removed from battery_saver_constants. Any other system flags stay intact.</string>
+    <string name="reset_confirm_body">Only LBS flags (including older animation and vibration flags if present) will be removed from battery_saver_constants. Any other system flags stay intact.</string>
     <string name="reset_confirm_positive">Reset overrides</string>
     <string name="action_cancel">Cancel</string>
 
@@ -60,7 +56,7 @@
     <string name="msg_saved">Saved and verified.</string>
     <string name="msg_saved_unchanged">Already set to this value.</string>
     <string name="msg_not_sticky">Written, but the system did not keep this value.</string>
-    <string name="msg_toggle_saver">Toggle Battery Saver off and on to apply the theme change.</string>
+    <string name="msg_toggle_saver">Toggle Battery Saver off and on to apply the change.</string>
     <string name="msg_write_failed">Write failed: %1$s</string>
     <string name="msg_reset_done">LBS overrides cleared. Other system flags were kept.</string>
     <string name="msg_reset_unchanged">No LBS overrides were active.</string>

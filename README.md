@@ -1,63 +1,42 @@
-# Light in Saver
+# LBS
 
-Small Android app that keeps the light theme when Battery Saver is on.
-Package: `az.pdr.lbs`. Made for LineageOS 24 on realme 9 Pro 5G (LCD screen). Needs root (KernelSU) or Shizuku.
+A lightweight Android utility that keeps the screen readable in daylight while Battery Saver is enabled. No ads, no background services, and no extra UI dependencies.
 
-## What it does
+## Features
 
-Android forces dark theme when Battery Saver turns on. This app sets one hidden
-Battery Saver option, `enable_night_mode=false`, in the system setting
-`battery_saver_constants`. The value is saved, so you set it once and it applies
-every time Battery Saver turns on. Other values already in that setting are kept.
+- **Allow light theme in Battery Saver**: Sets `enable_night_mode=false` in `battery_saver_constants` so Battery Saver stops forcing dark mode.
+- **Keep manual brightness in Battery Saver**: Sets `adjust_brightness_disabled=true` to stop automatic screen dimming outdoors.
+- **Quick System Theme switcher**: Switch between Light, Dark, and Auto via Porter / Shizuku using direct Binder IPC (`IUiModeManager`) with a shell fallback only if needed.
+- **Quick Settings tiles**:
+  - **Light in Saver**: Toggle light theme allowance directly from Quick Settings.
+  - **System Theme**: Smoothly collapses the Quick Settings panel before switching themes to avoid SystemUI freezes.
+- **Bilingual UI**: English and Arabic with automatic RTL support.
+- **Safe selective reset**: Clears only LBS flags (including legacy flags from earlier versions) while leaving other system flags untouched.
 
-## Screen
+## Requirements
 
-- **Allow light theme in Battery Saver**: turns the option on.
-- **Back to default**: removes the option.
-- Status line: shows whether it is on, the saved value, and the permission state.
+- Android 8.0+ (API 26+)
+- **Shizuku** (or Porter) running during first-time setup to grant `WRITE_SECURE_SETTINGS`, and while using the System Theme switcher.
 
-## Quick Settings tile
+## First Use
 
-Name: **Light in Saver**. Pull down Quick Settings, tap the edit (pencil) icon and
-drag the tile in. Tap it to switch between allowed and default.
+1. Install the APK and open **LBS**.
+2. Start Shizuku / Porter and toggle either Battery Saver option once.
+3. Approve the permission prompt so LBS can receive `WRITE_SECURE_SETTINGS`.
+4. If Battery Saver is already on, turn it off and back on to apply the policy change.
+5. Optionally add **Light in Saver** and **System Theme** tiles from the Quick Settings editor.
 
-## First use
+## Undo / Reset
 
-1. Install the APK and open the app.
-2. Tap **Allow light theme in Battery Saver**.
-3. Approve the root (KernelSU) or Shizuku prompt. This happens once, to give the
-   app the WRITE_SECURE_SETTINGS permission.
-4. The status line should show YES and `enable_night_mode=false`.
-5. If Battery Saver is already on, turn it off and on.
+Tap **Reset LBS overrides** inside the app and confirm. Only LBS-managed keys are removed from `battery_saver_constants`; unrelated system flags are preserved.
 
-## Build (GitHub, from the phone)
+## Building with GitHub Actions
 
-Package name: `az.pdr.lbs`. The release APK is signed in GitHub Actions with your own keystore.
+Package ID: `az.pdr.lbs`. Release signing uses your repository secrets:
 
-1. In the repo go to Settings > Secrets and variables > Actions and add 4 secrets:
-   `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-   `KEY_ALIAS` and the passwords must match your keystore.
-2. Add all the files to the repo with the same paths.
-3. Go to Actions > Build APK > Run workflow.
-4. When it finishes, download the `LightBS-release` artifact and install `app-release.apk`.
+- `KEYSTORE_BASE64`
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS`
+- `KEY_PASSWORD`
 
-If the build fails, copy the last lines of the failed step log.
-
-## Files
-
-- `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`
-- `.github/workflows/build.yml`
-- `app/build.gradle.kts`
-- `app/src/main/AndroidManifest.xml`
-- `app/src/main/res/drawable/ic_sun.xml`
-- `app/src/main/java/com/local/lightbs/Core.kt` (reads/writes the setting, gets the permission)
-- `app/src/main/java/com/local/lightbs/MainActivity.kt` (main screen)
-- `app/src/main/java/com/local/lightbs/LightTile.kt` (Quick Settings tile)
-
-## Notes
-
-- Not tested on LineageOS 24 yet. The status line reads the value back, so it
-  shows whether the setting really stuck.
-- Undo: tap **Back to default**, or uninstall the app and run the same in a root
-  shell: `settings delete global battery_saver_constants` (only if you had no
-  other value in it).
+Push changes to GitHub, run the **Build APK** workflow from the **Actions** tab, and download the signed `app-release.apk` artifact.
