@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LBS</string>
+    <string name="app_subtitle">وضوح أفضل نهارًا أثناء تشغيل موفّر البطارية</string>
+
+    <string name="icon_desc_light">الوضع الفاتح نشط</string>
+    <string name="icon_desc_dark">الوضع الداكن نشط</string>
+    <string name="state_on">مفعّل</string>
+    <string name="state_off">متوقف</string>
+
+    <string name="badge_perm_ready">✓ الصلاحية جاهزة</string>
+    <string name="badge_perm_needed">! الصلاحية مطلوبة</string>
+    <string name="badge_saver_on">● موفّر البطارية مفعّل</string>
+    <string name="badge_saver_off">○ موفّر البطارية متوقف</string>
+
+    <string name="shizuku_connected">Porter / Shizuku: متصل ومصرّح له</string>
+    <string name="shizuku_pending">Porter / Shizuku: يعمل، بانتظار الموافقة</string>
+    <string name="shizuku_stopped">Porter / Shizuku: متوقف (مطلوب للإعداد وتبديل المظهر)</string>
+
+    <string name="raw_constants_label">القيم المحفوظة:</string>
+    <string name="raw_constants_empty">(افتراضي / فارغ)</string>
+
+    <string name="section_policy">سياسة موفّر البطارية</string>
+    <string name="switch_light_title">السماح بالمظهر الفاتح أثناء موفّر البطارية</string>
+    <string name="switch_light_sub">يمنع موفّر البطارية من فرض الوضع الداكن</string>
+    <string name="switch_brightness_title">الإبقاء على السطوع اليدوي أثناء موفّر البطارية</string>
+    <string name="switch_brightness_sub">يوقف خفض السطوع التلقائي خارج المنزل</string>
+    <string name="switch_anim_title">إيقاف الحركات أثناء موفّر البطارية</string>
+    <string name="switch_anim_sub">يقلّل استهلاك الرسوم عند انخفاض البطارية</string>
+    <string name="switch_vib_title">إيقاف الاهتزاز أثناء موفّر البطارية</string>
+    <string name="switch_vib_sub">يوقف الاهتزاز أثناء تشغيل موفّر البطارية فقط، ولا يغيّر وضع الرنين أو الصوت.</string>
+
+    <string name="section_theme">مظهر النظام</string>
+    <string name="theme_summary">الحالي: %1$s · الوضع: %2$s (عبر Porter / Shizuku)</string>
+    <string name="theme_conflict_warning">موفّر البطارية يفرض الوضع الداكن حاليًا. فعّل «السماح بالمظهر الفاتح أثناء موفّر البطارية» أولًا.</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_auto">تلقائي</string>
+    <string name="theme_custom">مخصّص</string>
+    <string name="theme_unknown">غير معروف</string>
+    <string name="theme_switching">جارٍ التبديل…</string>
+
+    <string name="action_reset">إعادة ضبط قيم LBS</string>
+    <string name="reset_confirm_title">إعادة ضبط قيم LBS؟</string>
+    <string name="reset_confirm_body">سيتم حذف المفاتيح الأربعة التي يديرها LBS فقط من battery_saver_constants، مع إبقاء بقية إعدادات النظام كما هي.</string>
+    <string name="reset_confirm_positive">إعادة الضبط</string>
+    <string name="action_cancel">إلغاء</string>
+
+    <string name="tile_light_label">الفاتح في الموفّر</string>
+    <string name="tile_light_open_app">افتح LBS</string>
+    <string name="tile_light_allowed">مسموح</string>
+    <string name="tile_light_default">افتراضي</string>
+    <string name="tile_light_updating">جارٍ التحديث…</string>
+
+    <string name="tile_theme_label">مظهر النظام</string>
+    <string name="tile_theme_start_porter">افتح LBS</string>
+    <string name="tile_theme_blocked">الموفّر يفرض الداكن</string>
+
+    <string name="msg_perm_missing">صلاحية WRITE_SECURE_SETTINGS مفقودة. شغّل Porter / Shizuku لمنحها.</string>
+    <string name="msg_saved">تم الحفظ والتحقق.</string>
+    <string name="msg_saved_unchanged">القيمة مضبوطة مسبقًا.</string>
+    <string name="msg_not_sticky">تمت الكتابة لكن النظام لم يحتفظ بالقيمة.</string>
+    <string name="msg_toggle_saver">أوقف موفّر البطارية وأعد تشغيله لتطبيق تغيير المظهر.</string>
+    <string name="msg_write_failed">فشلت الكتابة: %1$s</string>
+    <string name="msg_reset_done">تم مسح قيم LBS فقط مع إبقاء بقية إعدادات النظام.</string>
+    <string name="msg_reset_unchanged">لا توجد قيم مخصّصة لـ LBS حاليًا.</string>
+    <string name="msg_reset_failed">فشلت إعادة الضبط: %1$s</string>
+    <string name="msg_shizuku_stopped_theme">Porter / Shizuku متوقف. شغّله لتبديل مظهر النظام.</string>
+    <string name="msg_shizuku_stopped_grant">Porter / Shizuku متوقف. شغّله مرة واحدة لمنح الصلاحية.</string>
+    <string name="msg_shizuku_approve_theme">وافق على نافذة Porter / Shizuku لإكمال تبديل المظهر.</string>
+    <string name="msg_shizuku_approve_grant">وافق على نافذة Porter / Shizuku لمنح الصلاحية تلقائيًا.</string>
+    <string name="msg_shizuku_open_app">افتح LBS للموافقة على Porter / Shizuku.</string>
+    <string name="msg_shizuku_approved">تمت الموافقة على Porter / Shizuku.</string>
+    <string name="msg_shizuku_denied">رُفضت صلاحية Porter / Shizuku. اضغط أي خيار للمحاولة مجددًا.</string>
+    <string name="msg_shizuku_req_error">فشل طلب الصلاحية: %1$s</string>
+    <string name="msg_shizuku_error">خطأ Porter / Shizuku: %1$s</string>
+    <string name="msg_grant_ok">تم منح الصلاحية عبر Porter / Shizuku.</string>
+    <string name="msg_grant_failed">فشل منح الصلاحية (%1$d): %2$s</string>
+    <string name="msg_theme_set">تم ضبط مظهر النظام على: %1$s.</string>
+    <string name="msg_theme_failed">فشل تبديل المظهر (%1$d): %2$s</string>
+    <string name="msg_theme_saver_blocked">تم طلب الفاتح، لكن موفّر البطارية يفرض الداكن. فعّل «السماح بالمظهر الفاتح أثناء موفّر البطارية» وأعد تشغيل الموفّر.</string>
+    <string name="msg_cmd_timeout">انتهت مهلة الأمر بعد 5 ثوانٍ. تأكد من استجابة Porter / Shizuku.</string>
+    <string name="msg_cmd_no_output">لا يوجد مخرج</string>
+    <string name="msg_perm_still_denied">الصلاحية ما زالت مرفوضة</string>
+    <string name="msg_unknown_error">خطأ غير معروف</string>
+    <string name="msg_read_denied">تعذّرت قراءة قيم موفّر البطارية على هذا الملف الشخصي.</string>
+</resources>

@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0F141A</color>
-    <color name="card">#171E26</color>
-    <color name="card_stroke">#27323F</color>
-    <color name="text_primary">#F3F4F6</color>
-    <color name="text_secondary">#9CA3AF</color>
+    <color name="bg">#11100E</color>
+    <color name="card">#1A1815</color>
+    <color name="card_stroke">#2E2A24</color>
+    <color name="divider">#28241F</color>
+    <color name="text_primary">#F4F2EE</color>
+    <color name="text_secondary">#B2ABA2</color>
     <color name="accent">#F59E0B</color>
-    <color name="accent_soft">#3B2A0C</color>
+    <color name="accent_soft">#3A270B</color>
     <color name="accent_text">#FCD34D</color>
     <color name="success">#4ADE80</color>
-    <color name="success_soft">#13301F</color>
-    <color name="warning">#FBBF24</color>
-    <color name="warning_soft">#3B2A0C</color>
-    <color name="btn_secondary_bg">#222C38</color>
-    <color name="btn_secondary_text">#E5E7EB</color>
-    <color name="divider">#27323F</color>
+    <color name="success_soft">#122E1D</color>
+    <color name="danger">#FDA29B</color>
+    <color name="danger_soft">#3A1715</color>
+    <color name="btn_secondary_bg">#24211D</color>
+    <color name="btn_secondary_text">#EDEAE4</color>
+    <color name="segment_track">#1A1815</color>
+    <color name="segment_active_bg">#3A270B</color>
+    <color name="segment_active_text">#FCD34D</color>
+    <color name="focus_ring">#F59E0B</color>
 </resources>
