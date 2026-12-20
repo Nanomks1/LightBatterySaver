@@ -26,14 +26,20 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
+      - name: Prepare versioned APK filename
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p release-assets
+          cp app/build/outputs/apk/release/app-release.apk "release-assets/LBS-v1.0.${RUN_NUMBER}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: LightBS-release
-          path: app/build/outputs/apk/release/app-release.apk
+          name: LBS-v1.0.${{ github.run_number }}
+          path: release-assets/LBS-v1.0.${{ github.run_number }}.apk
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: LBS v1.0.${{ github.run_number }}
-          files: app/build/outputs/apk/release/app-release.apk
+          files: release-assets/LBS-v1.0.${{ github.run_number }}.apk
           generate_release_notes: true
