@@ -47,3 +47,7 @@ adb shell pm grant az.pdr.lbs android.permission.WRITE_SECURE_SETTINGS
 ## Undo / Reset
 
 Tap **Reset LBS overrides** inside the app and confirm. Only LBS-managed keys are removed from `battery_saver_constants`; unrelated system flags stay untouched.
+
+## License
+
+Released under the [MIT License](LICENSE).
