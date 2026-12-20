@@ -16,31 +16,11 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ThemeTrampolineActivity"
-            android:configChanges="uiMode|screenSize|smallestScreenSize|screenLayout|orientation"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@style/Theme.TransparentTrampoline" />
-
         <service
             android:name=".LightTile"
             android:exported="true"
             android:icon="@drawable/ic_sun"
             android:label="@string/tile_light_label"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <service
-            android:name=".ThemeTile"
-            android:exported="true"
-            android:icon="@drawable/ic_moon"
-            android:label="@string/tile_theme_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

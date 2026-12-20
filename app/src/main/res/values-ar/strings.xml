@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LBS</string>
-    <string name="app_subtitle">وضوح أفضل نهارًا أثناء تشغيل موفّر البطارية</string>
+    <string name="app_subtitle">وضوح أفضل لشاشات LCD نهارًا أثناء موفّر البطارية</string>
 
     <string name="icon_desc_light">الوضع الفاتح نشط</string>
     <string name="icon_desc_dark">الوضع الداكن نشط</string>
@@ -20,6 +20,12 @@
     <string name="raw_constants_label">القيم المحفوظة:</string>
     <string name="raw_constants_empty">(افتراضي / فارغ)</string>
 
+    <string name="adb_hint">بدون Shizuku؟ نفّذ هذا الأمر مرة واحدة من الحاسوب:</string>
+    <string name="action_copy_adb">نسخ أمر ADB لمنح الصلاحية</string>
+    <string name="msg_adb_copied">تم نسخ أمر ADB إلى الحافظة.</string>
+    <string name="action_open_saver_settings">فتح إعدادات موفّر البطارية</string>
+    <string name="msg_open_settings_failed">تعذّر فتح إعدادات موفّر البطارية.</string>
+
     <string name="section_policy">سياسة موفّر البطارية</string>
     <string name="switch_light_title">السماح بالمظهر الفاتح أثناء موفّر البطارية</string>
     <string name="switch_light_sub">يمنع موفّر البطارية من فرض الوضع الداكن</string>
@@ -36,7 +42,6 @@
     <string name="theme_auto">تلقائي</string>
     <string name="theme_custom">مخصّص</string>
     <string name="theme_unknown">غير معروف</string>
-    <string name="theme_switching">جارٍ التبديل…</string>
 
     <string name="action_reset">إعادة ضبط قيم LBS</string>
     <string name="reset_confirm_title">إعادة ضبط قيم LBS؟</string>
@@ -49,10 +54,6 @@
     <string name="tile_light_allowed">مسموح</string>
     <string name="tile_light_default">افتراضي</string>
     <string name="tile_light_updating">جارٍ التحديث…</string>
-
-    <string name="tile_theme_label">مظهر النظام</string>
-    <string name="tile_theme_start_porter">افتح LBS</string>
-    <string name="tile_theme_blocked">الموفّر يفرض الداكن</string>
 
     <string name="msg_perm_missing">صلاحية WRITE_SECURE_SETTINGS مفقودة. شغّل Porter / Shizuku لمنحها.</string>
     <string name="msg_saved">تم الحفظ والتحقق.</string>

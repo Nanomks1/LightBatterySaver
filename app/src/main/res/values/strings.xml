@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LBS</string>
-    <string name="app_subtitle">Keep daylight readability during Battery Saver</string>
+    <string name="app_subtitle">Daylight readability for LCD screens in Battery Saver</string>
 
     <string name="icon_desc_light">Light mode active</string>
     <string name="icon_desc_dark">Dark mode active</string>
@@ -20,6 +20,12 @@
     <string name="raw_constants_label">Saved flags:</string>
     <string name="raw_constants_empty">(default / empty)</string>
 
+    <string name="adb_hint">No Shizuku? Run this once from a computer:</string>
+    <string name="action_copy_adb">Copy ADB grant command</string>
+    <string name="msg_adb_copied">ADB command copied to clipboard.</string>
+    <string name="action_open_saver_settings">Open Battery Saver settings</string>
+    <string name="msg_open_settings_failed">Could not open Battery Saver settings.</string>
+
     <string name="section_policy">Battery Saver Policy</string>
     <string name="switch_light_title">Allow light theme in Battery Saver</string>
     <string name="switch_light_sub">Stops Battery Saver from forcing dark mode</string>
@@ -36,7 +42,6 @@
     <string name="theme_auto">Auto</string>
     <string name="theme_custom">Custom</string>
     <string name="theme_unknown">Unknown</string>
-    <string name="theme_switching">Switching…</string>
 
     <string name="action_reset">Reset LBS overrides</string>
     <string name="reset_confirm_title">Reset LBS overrides?</string>
@@ -49,10 +54,6 @@
     <string name="tile_light_allowed">Allowed</string>
     <string name="tile_light_default">Default</string>
     <string name="tile_light_updating">Updating…</string>
-
-    <string name="tile_theme_label">System Theme</string>
-    <string name="tile_theme_start_porter">Open LBS</string>
-    <string name="tile_theme_blocked">Saver forces dark</string>
 
     <string name="msg_perm_missing">Missing WRITE_SECURE_SETTINGS permission. Start Porter / Shizuku to grant it.</string>
     <string name="msg_saved">Saved and verified.</string>

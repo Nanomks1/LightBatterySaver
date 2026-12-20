@@ -4,6 +4,8 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -22,6 +24,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -51,6 +54,8 @@ class MainActivity : Activity() {
     private lateinit var brightnessRow: SwitchRow
     private lateinit var themeStateText: TextView
     private lateinit var themeConflictText: TextView
+    private lateinit var openSaverBtn: TextView
+    private lateinit var adbContainer: LinearLayout
     private lateinit var shizukuText: TextView
     private lateinit var themeButtons: Map<Core.ThemeMode, TextView>
 
@@ -259,6 +264,67 @@ class MainActivity : Activity() {
         }
         content.addView(
             msgText,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        )
+
+        adbContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = rounded(c(R.color.btn_secondary_bg), 10)
+            setPaddingRelative(dp(12), dp(12), dp(12), dp(8))
+        }
+        val adbCmd = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+        adbContainer.addView(TextView(this).apply {
+            text = getString(R.string.adb_hint)
+            textSize = 12.5f
+            setLineSpacing(0f, 1.4f)
+            setTextColor(c(R.color.text_secondary))
+        })
+        adbContainer.addView(
+            TextView(this).apply {
+                text = adbCmd
+                textSize = 12f
+                typeface = Typeface.MONOSPACE
+                textDirection = View.TEXT_DIRECTION_LTR
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                setLineSpacing(0f, 1.35f)
+                setTextIsSelectable(true)
+                setTextColor(c(R.color.text_primary))
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        )
+        adbContainer.addView(
+            makeActionButton(getString(R.string.action_copy_adb), R.color.accent_text, R.color.accent_soft) {
+                copyAdbCommand(adbCmd)
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        )
+        content.addView(
+            adbContainer,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        )
+
+        openSaverBtn = makeActionButton(
+            getString(R.string.action_open_saver_settings),
+            R.color.accent_text,
+            R.color.accent_soft
+        ) {
+            openBatterySaverSettings()
+        }.apply { visibility = View.GONE }
+        content.addView(
+            openSaverBtn,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -527,12 +593,14 @@ class MainActivity : Activity() {
             statusPill.text = getString(if (snap.hasPermission) R.string.badge_perm_ready else R.string.badge_perm_needed)
             statusPill.setTextColor(c(if (snap.hasPermission) R.color.success else R.color.danger))
             statusPill.background = if (snap.hasPermission) permReadyBg else permNeededBg
+            adbContainer.visibility = if (snap.hasPermission) View.GONE else View.VISIBLE
         }
 
         if (prev == null || prev.saverOn != snap.saverOn) {
             saverBadge.text = getString(if (snap.saverOn) R.string.badge_saver_on else R.string.badge_saver_off)
             saverBadge.setTextColor(c(if (snap.saverOn) R.color.accent_text else R.color.btn_secondary_text))
             saverBadge.background = if (snap.saverOn) saverOnBg else saverOffBg
+            openSaverBtn.visibility = if (snap.saverOn) View.VISIBLE else View.GONE
         }
 
         if (prev == null || prev.shizukuRunning != snap.shizukuRunning || prev.shizukuApproved != snap.shizukuApproved) {
@@ -864,6 +932,55 @@ class MainActivity : Activity() {
             addState(intArrayOf(android.R.attr.state_focused), focused)
             addState(intArrayOf(), rippleNormal)
         }
+    }
+
+    private fun copyAdbCommand(cmd: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("LBS ADB", cmd))
+        lastMsg = getString(R.string.msg_adb_copied)
+        lastMsgWarning = false
+        renderedMsg = ""
+        lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
+    }
+
+    private fun openBatterySaverSettings() {
+        val candidates = listOf(
+            Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
+            Intent(Intent.ACTION_POWER_USAGE_SUMMARY),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Throwable) {
+            }
+        }
+        lastMsg = getString(R.string.msg_open_settings_failed)
+        lastMsgWarning = true
+        renderedMsg = ""
+        lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
+    }
+
+    private fun makeActionButton(label: String, textColorRes: Int, bgColorRes: Int, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        textSize = 13.5f
+        minHeight = dp(48)
+        gravity = Gravity.CENTER
+        isFocusable = true
+        isClickable = true
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(c(textColorRes))
+        setPaddingRelative(dp(14), dp(10), dp(14), dp(10))
+        background = focusableRipple(c(bgColorRes), 10)
+        accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
+            }
+        }
+        attachPressScale(this)
+        setOnClickListener { onClick() }
     }
 
     private fun makeResetButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {

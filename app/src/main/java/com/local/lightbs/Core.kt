@@ -2,7 +2,6 @@ package com.local.lightbs
 
 import android.app.PendingIntent
 import android.app.UiModeManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -161,16 +160,6 @@ object Core {
     fun isSystemDarkNow(ctx: Context): Boolean {
         val mask = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         return mask == Configuration.UI_MODE_NIGHT_YES
-    }
-
-    fun currentThemeMode(ctx: Context): ThemeMode? {
-        val uim = ctx.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager ?: return null
-        return when (uim.nightMode) {
-            UiModeManager.MODE_NIGHT_NO -> ThemeMode.LIGHT
-            UiModeManager.MODE_NIGHT_YES -> ThemeMode.DARK
-            UiModeManager.MODE_NIGHT_AUTO -> ThemeMode.AUTO
-            else -> null
-        }
     }
 
     fun isShizukuRunning(): Boolean = try {
@@ -352,13 +341,6 @@ object Core {
             }
         } catch (e: Throwable) {
             ctx.getString(R.string.msg_shizuku_error, errorMessage(ctx, e))
-        }
-    }
-
-    fun requestTileRefresh(ctx: Context, tileClass: Class<out TileService>) {
-        try {
-            TileService.requestListeningState(ctx, ComponentName(ctx, tileClass))
-        } catch (_: Throwable) {
         }
     }
 
