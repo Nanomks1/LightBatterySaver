@@ -24,7 +24,9 @@
     <string name="switch_light_title">Allow light theme in Battery Saver</string>
     <string name="switch_light_sub">Stops Battery Saver from forcing dark mode</string>
     <string name="switch_brightness_title">Keep manual brightness in Battery Saver</string>
-    <string name="switch_brightness_sub">Disables automatic screen dimming outdoors</string>
+    <string name="switch_brightness_sub">Stops Battery Saver from dimming the screen</string>
+
+    <string name="version_label">LBS v%1$s (%2$d)</string>
 
     <string name="section_theme">System Theme</string>
     <string name="theme_summary">Now: %1$s · Setting: %2$s (uses Porter / Shizuku)</string>

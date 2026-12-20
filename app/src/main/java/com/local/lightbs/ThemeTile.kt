@@ -20,7 +20,9 @@ class ThemeTile : TileService() {
     @Volatile
     private var lastKnownMode: Core.ThemeMode? = null
     @Volatile
-    private var cachedBlockedBySaver = false
+    private var cachedForcedDarkBySaver = false
+    @Volatile
+    private var cachedDarkNow = false
     @Volatile
     private var lastTapMs = 0L
 
@@ -29,11 +31,14 @@ class ThemeTile : TileService() {
         Core.exec.execute {
             val ready = Core.isShizukuRunning() && Core.hasShizukuPermission()
             val mode = Core.currentThemeMode(appCtx)
-            val blocked = mode == Core.ThemeMode.LIGHT && Core.isDarkModeForcedBySaver(appCtx)
+            val forcedDark = Core.isDarkModeForcedBySaver(appCtx)
+            val darkNow = Core.isSystemDarkNow(appCtx)
             cachedReady = ready
             lastKnownMode = mode
-            cachedBlockedBySaver = blocked
-            val dark = isEffectiveDark(mode, blocked)
+            cachedForcedDarkBySaver = forcedDark
+            cachedDarkNow = darkNow
+            val blocked = mode == Core.ThemeMode.LIGHT && forcedDark
+            val dark = isEffectiveDark(mode, blocked, darkNow)
             mainHandler.post { applyTile(ready, dark, busy = false, blockedBySaver = blocked) }
         }
     }
@@ -47,7 +52,8 @@ class ThemeTile : TileService() {
         if (now - lastTapMs < TAP_COOLDOWN_MS) return
         lastTapMs = now
 
-        val currentDark = isEffectiveDark(lastKnownMode, cachedBlockedBySaver)
+        val blockedCurrent = lastKnownMode == Core.ThemeMode.LIGHT && cachedForcedDarkBySaver
+        val currentDark = isEffectiveDark(lastKnownMode, blockedCurrent, cachedDarkNow)
         val target = if (currentDark) Core.ThemeMode.LIGHT else Core.ThemeMode.DARK
 
         // Skip the trampoline on lockscreen to avoid waking or flashing an activity.
@@ -58,10 +64,13 @@ class ThemeTile : TileService() {
             Core.exec.execute {
                 try {
                     val res = Core.setSystemTheme(appCtx, target, requestIfNeeded = false)
-                    val blocked = res.ok && target == Core.ThemeMode.LIGHT && Core.isDarkModeForcedBySaver(appCtx)
+                    val forcedDark = Core.isDarkModeForcedBySaver(appCtx)
+                    val darkNow = Core.isSystemDarkNow(appCtx)
+                    cachedForcedDarkBySaver = forcedDark
+                    cachedDarkNow = darkNow
+                    val blocked = res.ok && target == Core.ThemeMode.LIGHT && forcedDark
                     if (res.ok) lastKnownMode = target
-                    cachedBlockedBySaver = blocked
-                    val effectiveDark = isEffectiveDark(lastKnownMode, blocked)
+                    val effectiveDark = isEffectiveDark(lastKnownMode, blocked, darkNow)
                     mainHandler.post { applyTile(ready = true, dark = effectiveDark, busy = false, blockedBySaver = blocked) }
                 } finally {
                     inFlight.set(false)
@@ -70,9 +79,10 @@ class ThemeTile : TileService() {
             return
         }
 
-        val blockedNext = target == Core.ThemeMode.LIGHT && cachedBlockedBySaver
+        val blockedNext = target == Core.ThemeMode.LIGHT && cachedForcedDarkBySaver
         lastKnownMode = target
-        applyTile(ready = true, dark = isEffectiveDark(target, blockedNext), busy = true, blockedBySaver = blockedNext)
+        cachedDarkNow = isEffectiveDark(target, blockedNext, cachedDarkNow)
+        applyTile(ready = true, dark = cachedDarkNow, busy = true, blockedBySaver = blockedNext)
         launchTrampoline(target)
     }
 
@@ -95,11 +105,11 @@ class ThemeTile : TileService() {
         }
     }
 
-    private fun isEffectiveDark(mode: Core.ThemeMode?, blockedBySaver: Boolean): Boolean = when {
+    private fun isEffectiveDark(mode: Core.ThemeMode?, blockedBySaver: Boolean, fallbackDark: Boolean): Boolean = when {
         blockedBySaver -> true
         mode == Core.ThemeMode.DARK -> true
         mode == Core.ThemeMode.LIGHT -> false
-        else -> Core.isSystemDarkNow(this)
+        else -> fallbackDark
     }
 
     private fun applyTile(ready: Boolean, dark: Boolean, busy: Boolean, blockedBySaver: Boolean) {

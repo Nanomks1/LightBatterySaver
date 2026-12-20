@@ -29,6 +29,8 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.animation.DecelerateInterpolator
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -68,6 +70,8 @@ class MainActivity : Activity() {
     private var lastSnapshot: Core.UiSnapshot? = null
     private var lastMsg = ""
     private var lastMsgWarning = false
+    private var renderedMsg = ""
+    private var renderedMsgWarning = false
     private var lastDarkNow: Boolean? = null
     private var pendingAction: (() -> Unit)? = null
     private var pendingToken = 0L
@@ -222,26 +226,25 @@ class MainActivity : Activity() {
         content.addView(space(6))
 
         val rawRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
         }
         val rawLabel = TextView(this).apply {
             text = getString(R.string.raw_constants_label)
             textSize = 12f
             setTextColor(c(R.color.text_secondary))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = dp(6) }
         }
         rawValueText = TextView(this).apply {
             textSize = 12f
             typeface = Typeface.MONOSPACE
             textDirection = View.TEXT_DIRECTION_LTR
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setLineSpacing(0f, 1.35f)
             setTextIsSelectable(true)
             setTextColor(c(R.color.text_secondary))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(2) }
         }
         rawRow.addView(rawLabel)
         rawRow.addView(rawValueText)
@@ -281,7 +284,8 @@ class MainActivity : Activity() {
             getString(R.string.switch_light_title),
             getString(R.string.switch_light_sub)
         ) { target ->
-            executePolicyChange { Core.setLightAllowed(this, target) }
+            val appCtx = applicationContext
+            executePolicyChange { Core.setLightAllowed(appCtx, target) }
         }
         policyCard.addView(divider())
 
@@ -290,8 +294,9 @@ class MainActivity : Activity() {
             getString(R.string.switch_brightness_title),
             getString(R.string.switch_brightness_sub)
         ) { target ->
+            val appCtx = applicationContext
             executePolicyChange {
-                Core.setFlag(this, Core.FLAG_BRIGHTNESS_DISABLED, if (target) "true" else null)
+                Core.setFlag(appCtx, Core.FLAG_BRIGHTNESS_DISABLED, if (target) "true" else null)
             }
         }
         content.addView(policyCard)
@@ -354,6 +359,8 @@ class MainActivity : Activity() {
         content.addView(space(28))
 
         content.addView(makeResetButton(getString(R.string.action_reset)) { confirmReset() })
+        content.addView(space(16))
+        content.addView(makeVersionFooter())
 
         val contentLp = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -455,9 +462,10 @@ class MainActivity : Activity() {
 
     private fun switchTheme(mode: Core.ThemeMode) {
         val token = ++pendingToken
+        val appCtx = applicationContext
         val action = {
             if (token == pendingToken) {
-                val res = Core.setSystemTheme(this, mode)
+                val res = Core.setSystemTheme(appCtx, mode)
                 postMessage(res.message, isWarning = res.isWarning || !res.ok)
             }
         }
@@ -473,12 +481,13 @@ class MainActivity : Activity() {
     }
 
     private fun confirmReset() {
+        val appCtx = applicationContext
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.reset_confirm_title)
             .setMessage(R.string.reset_confirm_body)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.reset_confirm_positive) { _, _ ->
-                executePolicyChange { Core.resetAll(this) }
+                executePolicyChange { Core.resetAll(appCtx) }
             }
             .create()
         dialog.show()
@@ -569,13 +578,17 @@ class MainActivity : Activity() {
 
         updateHeroIcon(snap.darkNow)
 
-        if (lastMsg.isNotEmpty()) {
-            msgText.text = lastMsg
-            msgText.setTextColor(c(if (lastMsgWarning) R.color.danger else R.color.accent_text))
-            msgText.background = if (lastMsgWarning) msgWarnBg else msgInfoBg
-            if (msgText.visibility != View.VISIBLE) msgText.visibility = View.VISIBLE
-        } else if (msgText.visibility != View.GONE) {
-            msgText.visibility = View.GONE
+        if (renderedMsg != lastMsg || renderedMsgWarning != lastMsgWarning) {
+            renderedMsg = lastMsg
+            renderedMsgWarning = lastMsgWarning
+            if (lastMsg.isNotEmpty()) {
+                msgText.text = lastMsg
+                msgText.setTextColor(c(if (lastMsgWarning) R.color.danger else R.color.accent_text))
+                msgText.background = if (lastMsgWarning) msgWarnBg else msgInfoBg
+                if (msgText.visibility != View.VISIBLE) msgText.visibility = View.VISIBLE
+            } else if (msgText.visibility != View.GONE) {
+                msgText.visibility = View.GONE
+            }
         }
     }
 
@@ -746,6 +759,14 @@ class MainActivity : Activity() {
 
         row.addView(textCol)
         row.addView(sw)
+        row.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Switch::class.java.name
+                info.isCheckable = true
+                info.isChecked = sw.isChecked
+            }
+        }
         attachPressScale(row)
         row.setOnClickListener {
             val target = !sw.isChecked
@@ -778,8 +799,40 @@ class MainActivity : Activity() {
         setTextColor(c(R.color.text_secondary))
         setPaddingRelative(dp(8), dp(10), dp(8), dp(10))
         background = initialBg
+        accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
+                info.isSelected = host.isSelected
+            }
+        }
         attachPressScale(this)
         setOnClickListener { onClick() }
+    }
+
+    private fun makeVersionFooter(): TextView {
+        val versionLabel = try {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            getString(R.string.version_label, info.versionName.orEmpty(), code)
+        } catch (_: Throwable) {
+            getString(R.string.app_name)
+        }
+        return TextView(this).apply {
+            text = versionLabel
+            textSize = 12f
+            gravity = Gravity.CENTER
+            textDirection = View.TEXT_DIRECTION_LTR
+            setTextColor(c(R.color.text_secondary))
+        }
     }
 
     private fun segmentDrawable(selected: Boolean): StateListDrawable {

@@ -29,14 +29,3 @@ A lightweight Android utility that keeps the screen readable in daylight while B
 ## Undo / Reset
 
 Tap **Reset LBS overrides** inside the app and confirm. Only LBS-managed keys are removed from `battery_saver_constants`; unrelated system flags are preserved.
-
-## Building with GitHub Actions
-
-Package ID: `az.pdr.lbs`. Release signing uses your repository secrets:
-
-- `KEYSTORE_BASE64`
-- `KEYSTORE_PASSWORD`
-- `KEY_ALIAS`
-- `KEY_PASSWORD`
-
-Push changes to GitHub, run the **Build APK** workflow from the **Actions** tab, and download the signed `app-release.apk` artifact.
