@@ -156,7 +156,6 @@ object Core {
         return pm?.isPowerSaveMode == true
     }
 
-    // Android forces dark UI while Battery Saver is on unless enable_night_mode=false.
     fun isDarkModeForcedBySaver(ctx: Context): Boolean =
         isBatterySaverOn(ctx) && !isLightAllowed(ctx)
 
@@ -191,7 +190,6 @@ object Core {
         val before = LinkedHashMap(map)
         if (value == null) map.remove(flag) else map[flag] = value
 
-        // Avoid redundant writes that re-trigger BatterySaverPolicy reloads.
         if (map == before) {
             return ActionResult(true, ctx.getString(R.string.msg_saved_unchanged))
         }
@@ -214,7 +212,6 @@ object Core {
     fun setLightAllowed(ctx: Context, allow: Boolean, requestIfNeeded: Boolean = true): ActionResult =
         setFlag(ctx, FLAG_NIGHT_MODE, if (allow) "false" else null, requestIfNeeded)
 
-    // Remove all current and legacy LBS keys so unrelated ROM flags stay untouched.
     fun resetAll(ctx: Context): ActionResult {
         if (!hasPermission(ctx)) {
             val note = grantViaShizuku(ctx, true)
@@ -280,7 +277,6 @@ object Core {
         }
     }
 
-    // Direct Binder IPC avoids spawning a shell process per theme switch.
     private fun setThemeViaBinder(mode: ThemeMode): Boolean {
         return try {
             val service = getUiModeService() ?: return false
