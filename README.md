@@ -2,7 +2,7 @@
 
 A minimal Android Quick Settings tile for **phones with LCD screens**. It stops Battery Saver from forcing dark mode so the screen stays readable in daylight.
 
-There is no app icon in the launcher. Everything works from the **Light in Saver** tile, and long-pressing it opens the setup screen.
+There is no app icon in the launcher. Everything works from the **Light Saver** tile, and long-pressing it opens the setup screen.
 
 ## Download
 
@@ -15,7 +15,7 @@ On OLED screens, dark mode saves power by turning off black pixels. On **LCD scr
 ## Setup
 
 1. Install the APK.
-2. Swipe down twice, edit Quick Settings, and add the **Light in Saver** tile.
+2. Swipe down twice, edit Quick Settings, and add the **Light Saver** tile.
 3. Tap the tile to open the setup screen.
 4. Start **Shizuku** (or **Porter Compatibility Companion**), then approve the prompt that appears automatically (or tap **Grant permission via Porter / Shizuku**).
 
@@ -27,13 +27,13 @@ adb shell pm grant az.pdr.lbs android.permission.WRITE_SECURE_SETTINGS
 
 ## How to Use
 
-- **Tap** the **Light in Saver** tile to turn the rule on or off (`enable_night_mode=false` in `battery_saver_constants`).
+- **Tap** the **Light Saver** tile to turn the rule on or off (`enable_night_mode=false` in `battery_saver_constants`).
 - **Long-press** the tile anytime to check status or reset.
 - If Battery Saver is already on when you change the tile, turn Battery Saver off and back on to apply it.
 
 ## Undo / Reset
 
-Long-press the **Light in Saver** tile, tap **Reset LBS overrides**, and confirm. Only LBS keys are removed; other system flags stay untouched.
+Long-press the **Light Saver** tile, tap **Reset LBS overrides**, and confirm. Only LBS keys are removed; other system flags stay untouched.
 
 To uninstall, go to **Settings → Apps → LBS**.
 

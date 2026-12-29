@@ -38,11 +38,10 @@
     <string name="reset_confirm_positive">إعادة الضبط</string>
     <string name="action_cancel">إلغاء</string>
 
-    <string name="tile_light_label">الفاتح في الموفّر</string>
+    <string name="tile_light_label">وضع فاتح</string>
     <string name="tile_light_open_app">افتح LBS</string>
     <string name="tile_light_allowed">مسموح</string>
     <string name="tile_light_default">افتراضي</string>
-    <string name="tile_light_updating">جارٍ التحديث…</string>
     <string name="tile_light_toggle_saver">أعد تشغيل الموفّر</string>
 
     <string name="msg_perm_missing">صلاحية WRITE_SECURE_SETTINGS مفقودة. شغّل Porter / Shizuku لمنحها.</string>

@@ -12,6 +12,9 @@ class LightTile : TileService() {
     private val inFlight = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private var iconSun: Icon? = null
+    private var iconMoon: Icon? = null
+
     @Volatile
     private var stateLoaded = false
     @Volatile
@@ -27,7 +30,7 @@ class LightTile : TileService() {
             cachedHasPerm = hasPerm
             cachedActive = active
             stateLoaded = true
-            mainHandler.post { applyTile(hasPerm, active, busy = false, saverHint = false) }
+            mainHandler.post { applyTile(hasPerm, active, saverHint = false) }
         }
     }
 
@@ -40,10 +43,12 @@ class LightTile : TileService() {
 
         val appCtx = applicationContext
         val knownState = stateLoaded
-        val cachedTarget = !cachedActive
+        val optimisticTarget = !cachedActive
         if (knownState) {
-            applyTile(hasPerm = true, active = cachedActive, busy = true, saverHint = false)
+            cachedActive = optimisticTarget
+            applyTile(hasPerm = true, active = optimisticTarget, saverHint = false)
         }
+
         Core.exec.execute {
             try {
                 val hasPerm = Core.hasPermission(appCtx)
@@ -52,25 +57,24 @@ class LightTile : TileService() {
                     cachedActive = false
                     stateLoaded = true
                     mainHandler.post {
-                        applyTile(hasPerm = false, active = false, busy = false, saverHint = false)
+                        applyTile(hasPerm = false, active = false, saverHint = false)
                         Core.openAppFromTile(this)
                     }
                     return@execute
                 }
-                val target = if (knownState) cachedTarget else !Core.isLightAllowed(appCtx)
+
+                val target = if (knownState) optimisticTarget else !Core.isLightAllowed(appCtx)
                 val result = Core.setLightAllowed(appCtx, target, requestIfNeeded = false, notifyTile = false)
-                val nowActive = Core.isLightAllowed(appCtx)
-                val saverOn = Core.isBatterySaverOn(appCtx)
+                val nowActive = if (result.ok) target else Core.isLightAllowed(appCtx)
+                val saverOn = result.ok && Core.isBatterySaverOn(appCtx)
                 cachedHasPerm = true
                 cachedActive = nowActive
                 stateLoaded = true
-                mainHandler.post {
-                    applyTile(
-                        hasPerm = true,
-                        active = nowActive,
-                        busy = false,
-                        saverHint = result.ok && saverOn
-                    )
+
+                if (!knownState || nowActive != optimisticTarget || saverOn) {
+                    mainHandler.post {
+                        applyTile(hasPerm = true, active = nowActive, saverHint = saverOn)
+                    }
                 }
             } finally {
                 inFlight.set(false)
@@ -78,13 +82,16 @@ class LightTile : TileService() {
         }
     }
 
-    private fun applyTile(hasPerm: Boolean, active: Boolean, busy: Boolean, saverHint: Boolean) {
+    private fun applyTile(hasPerm: Boolean, active: Boolean, saverHint: Boolean) {
         val t = qsTile ?: return
         t.label = getString(R.string.tile_light_label)
-        t.icon = Icon.createWithResource(this, if (active || !hasPerm) R.drawable.ic_tile_sun else R.drawable.ic_tile_moon)
+        t.icon = if (active || !hasPerm) {
+            iconSun ?: Icon.createWithResource(this, R.drawable.ic_tile_sun).also { iconSun = it }
+        } else {
+            iconMoon ?: Icon.createWithResource(this, R.drawable.ic_tile_moon).also { iconMoon = it }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             t.subtitle = when {
-                busy -> getString(R.string.tile_light_updating)
                 !hasPerm -> getString(R.string.tile_light_open_app)
                 saverHint -> getString(R.string.tile_light_toggle_saver)
                 active -> getString(R.string.tile_light_allowed)
