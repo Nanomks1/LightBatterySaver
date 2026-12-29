@@ -2,84 +2,30 @@ package com.local.lightbs
 
 import android.graphics.drawable.Icon
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import java.util.concurrent.atomic.AtomicBoolean
 
 class LightTile : TileService() {
-    private val inFlight = AtomicBoolean(false)
-    private val mainHandler = Handler(Looper.getMainLooper())
-
     private var iconSun: Icon? = null
     private var iconMoon: Icon? = null
 
-    @Volatile
-    private var stateLoaded = false
-    @Volatile
-    private var cachedHasPerm = false
-    @Volatile
-    private var cachedActive = false
-
     override fun onStartListening() {
-        val appCtx = applicationContext
-        Core.exec.execute {
-            val hasPerm = Core.hasPermission(appCtx)
-            val active = if (hasPerm) Core.isLightAllowed(appCtx) else false
-            cachedHasPerm = hasPerm
-            cachedActive = active
-            stateLoaded = true
-            mainHandler.post { applyTile(hasPerm, active, saverHint = false) }
-        }
+        val hasPerm = Core.hasPermission(this)
+        val active = if (hasPerm) Core.isLightAllowed(this) else false
+        applyTile(hasPerm = hasPerm, active = active, saverHint = false)
     }
 
     override fun onClick() {
-        if (stateLoaded && !cachedHasPerm) {
+        if (!Core.hasPermission(this)) {
+            applyTile(hasPerm = false, active = false, saverHint = false)
             Core.openAppFromTile(this)
             return
         }
-        if (!inFlight.compareAndSet(false, true)) return
-
-        val appCtx = applicationContext
-        val knownState = stateLoaded
-        val optimisticTarget = !cachedActive
-        if (knownState) {
-            cachedActive = optimisticTarget
-            applyTile(hasPerm = true, active = optimisticTarget, saverHint = false)
-        }
-
-        Core.exec.execute {
-            try {
-                val hasPerm = Core.hasPermission(appCtx)
-                if (!hasPerm) {
-                    cachedHasPerm = false
-                    cachedActive = false
-                    stateLoaded = true
-                    mainHandler.post {
-                        applyTile(hasPerm = false, active = false, saverHint = false)
-                        Core.openAppFromTile(this)
-                    }
-                    return@execute
-                }
-
-                val target = if (knownState) optimisticTarget else !Core.isLightAllowed(appCtx)
-                val result = Core.setLightAllowed(appCtx, target, requestIfNeeded = false, notifyTile = false)
-                val nowActive = if (result.ok) target else Core.isLightAllowed(appCtx)
-                val saverOn = result.ok && Core.isBatterySaverOn(appCtx)
-                cachedHasPerm = true
-                cachedActive = nowActive
-                stateLoaded = true
-
-                if (!knownState || nowActive != optimisticTarget || saverOn) {
-                    mainHandler.post {
-                        applyTile(hasPerm = true, active = nowActive, saverHint = saverOn)
-                    }
-                }
-            } finally {
-                inFlight.set(false)
-            }
-        }
+        val target = !Core.isLightAllowed(this)
+        val result = Core.setLightAllowed(this, target, requestIfNeeded = false, notifyTile = false)
+        val nowActive = if (result.ok) target else Core.isLightAllowed(this)
+        val saverOn = result.ok && Core.isBatterySaverOn(this)
+        applyTile(hasPerm = true, active = nowActive, saverHint = saverOn)
     }
 
     private fun applyTile(hasPerm: Boolean, active: Boolean, saverHint: Boolean) {
