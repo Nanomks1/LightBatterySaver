@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LBS</string>
-    <string name="app_subtitle">Daylight readability for LCD screens in Battery Saver</string>
+    <string name="app_subtitle">Keep light theme for LCD screens in Battery Saver</string>
 
     <string name="icon_desc_light">Light mode active</string>
     <string name="icon_desc_dark">Dark mode active</string>
@@ -15,7 +15,8 @@
 
     <string name="shizuku_connected">Porter / Shizuku: connected and approved</string>
     <string name="shizuku_pending">Porter / Shizuku: running, approval pending</string>
-    <string name="shizuku_stopped">Porter / Shizuku: stopped (needed for setup and theme switch)</string>
+    <string name="shizuku_stopped">Porter / Shizuku: stopped (needed for one-time setup)</string>
+    <string name="action_grant_shizuku">Grant permission via Porter / Shizuku</string>
 
     <string name="raw_constants_label">Saved flags:</string>
     <string name="raw_constants_empty">(default / empty)</string>
@@ -23,29 +24,17 @@
     <string name="adb_hint">No Shizuku? Run this once from a computer:</string>
     <string name="action_copy_adb">Copy ADB grant command</string>
     <string name="msg_adb_copied">ADB command copied to clipboard.</string>
-    <string name="action_open_saver_settings">Open Battery Saver settings</string>
-    <string name="msg_open_settings_failed">Could not open Battery Saver settings.</string>
 
     <string name="section_policy">Battery Saver Policy</string>
     <string name="switch_light_title">Allow light theme in Battery Saver</string>
     <string name="switch_light_sub">Stops Battery Saver from forcing dark mode</string>
-    <string name="switch_brightness_title">Keep manual brightness in Battery Saver</string>
-    <string name="switch_brightness_sub">Stops Battery Saver from dimming the screen</string>
 
     <string name="version_label">LBS v%1$s (%2$d)</string>
-
-    <string name="section_theme">System Theme</string>
-    <string name="theme_summary">Now: %1$s · Setting: %2$s (uses Porter / Shizuku)</string>
-    <string name="theme_conflict_warning">Battery Saver is forcing dark mode. Turn on \"Allow light theme in Battery Saver\" first.</string>
-    <string name="theme_light">Light</string>
-    <string name="theme_dark">Dark</string>
-    <string name="theme_auto">Auto</string>
-    <string name="theme_custom">Custom</string>
-    <string name="theme_unknown">Unknown</string>
+    <string name="built_with_ai">Built with AI assistance</string>
 
     <string name="action_reset">Reset LBS overrides</string>
     <string name="reset_confirm_title">Reset LBS overrides?</string>
-    <string name="reset_confirm_body">Only LBS flags (including older animation and vibration flags if present) will be removed from battery_saver_constants. Any other system flags stay intact.</string>
+    <string name="reset_confirm_body">Only LBS flags (including older flags from previous versions if present) will be removed from battery_saver_constants. Any other system flags stay intact.</string>
     <string name="reset_confirm_positive">Reset overrides</string>
     <string name="action_cancel">Cancel</string>
 
@@ -65,20 +54,15 @@
     <string name="msg_reset_done">LBS overrides cleared. Other system flags were kept.</string>
     <string name="msg_reset_unchanged">No LBS overrides were active.</string>
     <string name="msg_reset_failed">Reset failed: %1$s</string>
-    <string name="msg_shizuku_stopped_theme">Porter / Shizuku is stopped. Start it to switch system theme.</string>
     <string name="msg_shizuku_stopped_grant">Porter / Shizuku is stopped. Start it once to grant permission.</string>
-    <string name="msg_shizuku_approve_theme">Approve the Porter / Shizuku prompt to finish switching theme.</string>
     <string name="msg_shizuku_approve_grant">Approve the Porter / Shizuku prompt to grant permission automatically.</string>
     <string name="msg_shizuku_open_app">Open LBS to approve Porter / Shizuku.</string>
     <string name="msg_shizuku_approved">Porter / Shizuku approved.</string>
-    <string name="msg_shizuku_denied">Porter / Shizuku permission was denied. Tap a control to try again.</string>
+    <string name="msg_shizuku_denied">Porter / Shizuku permission was denied. Tap the grant button to try again.</string>
     <string name="msg_shizuku_req_error">Permission request failed: %1$s</string>
     <string name="msg_shizuku_error">Porter / Shizuku error: %1$s</string>
     <string name="msg_grant_ok">Permission granted via Porter / Shizuku.</string>
     <string name="msg_grant_failed">Grant failed (%1$d): %2$s</string>
-    <string name="msg_theme_set">System theme set to %1$s.</string>
-    <string name="msg_theme_failed">Theme switch failed (%1$d): %2$s</string>
-    <string name="msg_theme_saver_blocked">Requested Light, but Battery Saver is forcing dark mode. Enable \"Allow light theme in Battery Saver\" and toggle Saver.</string>
     <string name="msg_cmd_timeout">Command timed out after 5 seconds. Check that Porter / Shizuku is responsive.</string>
     <string name="msg_cmd_no_output">no output</string>
     <string name="msg_perm_still_denied">permission still denied</string>

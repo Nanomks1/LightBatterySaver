@@ -19,14 +19,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.DecelerateInterpolator
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -43,13 +41,9 @@ class MainActivity : Activity() {
     private lateinit var msgText: TextView
     private lateinit var heroIcon: ImageView
     private lateinit var lightRow: SwitchRow
-    private lateinit var brightnessRow: SwitchRow
-    private lateinit var themeStateText: TextView
-    private lateinit var themeConflictText: TextView
-    private lateinit var openSaverBtn: TextView
+    private lateinit var grantShizukuBtn: TextView
     private lateinit var adbContainer: LinearLayout
     private lateinit var shizukuText: TextView
-    private lateinit var themeButtons: Map<Core.ThemeMode, TextView>
 
     private lateinit var permReadyBg: Drawable
     private lateinit var permNeededBg: Drawable
@@ -57,8 +51,6 @@ class MainActivity : Activity() {
     private lateinit var saverOffBg: Drawable
     private lateinit var msgInfoBg: Drawable
     private lateinit var msgWarnBg: Drawable
-    private lateinit var segmentSelectedBgs: Map<Core.ThemeMode, Drawable>
-    private lateinit var segmentIdleBgs: Map<Core.ThemeMode, Drawable>
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val actionInFlight = AtomicBoolean(false)
@@ -69,8 +61,8 @@ class MainActivity : Activity() {
     private var lastMsgWarning = false
     private var renderedMsg = ""
     private var renderedMsgWarning = false
-    private var renderedThemeMode: Core.ThemeMode? = null
     private var lastDarkNow: Boolean? = null
+    private var autoRequestedShizuku = false
     private var pendingAction: (() -> Unit)? = null
     private var pendingToken = 0L
 
@@ -96,7 +88,6 @@ class MainActivity : Activity() {
         if (requestCode != Core.SHIZUKU_REQ_CODE) return@OnRequestPermissionResultListener
         val action = pendingAction
         pendingAction = null
-        Core.clearBinderCache()
         if (grantResult == PackageManager.PERMISSION_GRANTED) {
             val appCtx = applicationContext
             runAsync {
@@ -117,13 +108,11 @@ class MainActivity : Activity() {
     }
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
-        Core.clearBinderCache()
         scheduleRefresh(0L)
     }
 
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         pendingAction = null
-        Core.clearBinderCache()
         scheduleRefresh(0L)
     }
 
@@ -145,6 +134,7 @@ class MainActivity : Activity() {
         if (savedInstanceState != null) {
             lastMsg = savedInstanceState.getString(KEY_LAST_MSG, "")
             lastMsgWarning = savedInstanceState.getBoolean(KEY_LAST_MSG_WARNING, false)
+            autoRequestedShizuku = savedInstanceState.getBoolean(KEY_AUTO_REQ_SHIZUKU, false)
         }
 
         permReadyBg = UiHelpers.rounded(this, c(R.color.success_soft), 99)
@@ -268,6 +258,25 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(12) }
         )
 
+        grantShizukuBtn = UiHelpers.makeActionButton(
+            this,
+            getString(R.string.action_grant_shizuku),
+            R.color.accent_text,
+            R.color.accent_soft,
+            textSizeSp = 14f,
+            padH = 16,
+            padV = 12
+        ) {
+            requestPermissionViaShizuku()
+        }.apply { visibility = View.GONE }
+        content.addView(
+            grantShizukuBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        )
+
         adbContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -314,27 +323,11 @@ class MainActivity : Activity() {
             ).apply { topMargin = dp(12) }
         )
 
-        openSaverBtn = UiHelpers.makeActionButton(
-            this,
-            getString(R.string.action_open_saver_settings),
-            R.color.accent_text,
-            R.color.accent_soft
-        ) {
-            openBatterySaverSettings()
-        }.apply { visibility = View.GONE }
-        content.addView(
-            openSaverBtn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
-        )
-
         content.addView(UiHelpers.space(this, 20))
 
         val policyCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPaddingRelative(dp(16), dp(16), dp(16), dp(8))
+            setPaddingRelative(dp(16), dp(16), dp(16), dp(10))
             background = GradientDrawable().apply {
                 setColor(c(R.color.card))
                 cornerRadius = dp(16).toFloat()
@@ -352,76 +345,9 @@ class MainActivity : Activity() {
             val appCtx = applicationContext
             executePolicyChange { Core.setLightAllowed(appCtx, target) }
         }
-        policyCard.addView(UiHelpers.divider(this))
-
-        brightnessRow = addSwitchRow(
-            policyCard,
-            getString(R.string.switch_brightness_title),
-            getString(R.string.switch_brightness_sub)
-        ) { target ->
-            val appCtx = applicationContext
-            executePolicyChange {
-                Core.setFlag(appCtx, Core.FLAG_BRIGHTNESS_DISABLED, if (target) "true" else null)
-            }
-        }
         content.addView(policyCard)
 
         content.addView(UiHelpers.space(this, 24))
-
-        content.addView(sectionTitle(getString(R.string.section_theme)))
-        content.addView(UiHelpers.space(this, 4))
-        themeStateText = TextView(this).apply {
-            textSize = 13f
-            setLineSpacing(0f, 1.4f)
-            setTextColor(c(R.color.text_secondary))
-        }
-        content.addView(themeStateText)
-
-        themeConflictText = TextView(this).apply {
-            text = getString(R.string.theme_conflict_warning)
-            textSize = 12.5f
-            setLineSpacing(0f, 1.4f)
-            setTextColor(c(R.color.danger))
-            background = UiHelpers.rounded(this@MainActivity, c(R.color.danger_soft), 10)
-            setPaddingRelative(dp(12), dp(8), dp(12), dp(8))
-            visibility = View.GONE
-        }
-        content.addView(
-            themeConflictText,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
-        )
-        content.addView(UiHelpers.space(this, 12))
-
-        val segmentTrack = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPaddingRelative(dp(4), dp(4), dp(4), dp(4))
-            background = UiHelpers.rounded(this@MainActivity, c(R.color.segment_track), 10)
-        }
-        val btnMap = LinkedHashMap<Core.ThemeMode, TextView>()
-        val selectedBgs = LinkedHashMap<Core.ThemeMode, Drawable>()
-        val idleBgs = LinkedHashMap<Core.ThemeMode, Drawable>()
-        val modes = Core.ThemeMode.values()
-        modes.forEachIndexed { idx, mode ->
-            val selBg = UiHelpers.segmentDrawable(this, selected = true)
-            val idleBg = UiHelpers.segmentDrawable(this, selected = false)
-            selectedBgs[mode] = selBg
-            idleBgs[mode] = idleBg
-            val btn = makeSegmentButton(getString(mode.labelRes), idleBg) { switchTheme(mode) }
-            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (idx < modes.lastIndex) marginEnd = dp(4)
-            }
-            segmentTrack.addView(btn, lp)
-            btnMap[mode] = btn
-        }
-        themeButtons = btnMap
-        segmentSelectedBgs = selectedBgs
-        segmentIdleBgs = idleBgs
-        content.addView(segmentTrack)
-
-        content.addView(UiHelpers.space(this, 28))
 
         content.addView(
             UiHelpers.makeActionButton(
@@ -436,6 +362,13 @@ class MainActivity : Activity() {
         )
         content.addView(UiHelpers.space(this, 16))
         content.addView(makeVersionFooter())
+        content.addView(UiHelpers.space(this, 4))
+        content.addView(TextView(this).apply {
+            text = getString(R.string.built_with_ai)
+            textSize = 11.5f
+            gravity = Gravity.CENTER
+            setTextColor(c(R.color.text_secondary))
+        })
 
         val contentLp = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -499,6 +432,7 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_LAST_MSG, lastMsg)
         outState.putBoolean(KEY_LAST_MSG_WARNING, lastMsgWarning)
+        outState.putBoolean(KEY_AUTO_REQ_SHIZUKU, autoRequestedShizuku)
     }
 
     override fun onDestroy() {
@@ -522,6 +456,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun requestPermissionViaShizuku() {
+        val appCtx = applicationContext
+        pendingAction = null
+        runAsync {
+            val msg = Core.grantViaShizuku(appCtx, requestIfNeeded = true)
+            postMessage(msg, isWarning = !Core.hasPermission(appCtx))
+        }
+    }
+
     private fun executePolicyChange(op: () -> Core.ActionResult) {
         val token = ++pendingToken
         val action = {
@@ -537,30 +480,6 @@ class MainActivity : Activity() {
             null
         }
         if (!runAsync(action)) {
-            lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
-        }
-    }
-
-    private fun switchTheme(mode: Core.ThemeMode) {
-        val token = ++pendingToken
-        val appCtx = applicationContext
-        val action = {
-            if (token == pendingToken) {
-                val res = Core.setSystemTheme(appCtx, mode)
-                postMessage(res.message, isWarning = res.isWarning || !res.ok)
-            }
-        }
-        val snap = lastSnapshot
-        pendingAction = if (snap != null && snap.shizukuRunning && snap.shizukuApproved.not()) {
-            action
-        } else {
-            null
-        }
-        if (runAsync(action)) {
-            if (snap != null && snap.shizukuRunning && snap.shizukuApproved) {
-                updateThemeSegments(mode)
-            }
-        } else {
             lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
         }
     }
@@ -615,11 +534,20 @@ class MainActivity : Activity() {
             adbContainer.visibility = if (snap.hasPermission) View.GONE else View.VISIBLE
         }
 
+        val showGrantBtn = !snap.hasPermission && snap.shizukuRunning
+        if (grantShizukuBtn.visibility != if (showGrantBtn) View.VISIBLE else View.GONE) {
+            grantShizukuBtn.visibility = if (showGrantBtn) View.VISIBLE else View.GONE
+        }
+
+        if (showGrantBtn && !autoRequestedShizuku && !isFinishing && !isDestroyed) {
+            autoRequestedShizuku = true
+            requestPermissionViaShizuku()
+        }
+
         if (prev == null || prev.saverOn != snap.saverOn) {
             saverBadge.text = getString(if (snap.saverOn) R.string.badge_saver_on else R.string.badge_saver_off)
             saverBadge.setTextColor(c(if (snap.saverOn) R.color.accent_text else R.color.btn_secondary_text))
             saverBadge.background = if (snap.saverOn) saverOnBg else saverOffBg
-            openSaverBtn.visibility = if (snap.saverOn) View.VISIBLE else View.GONE
         }
 
         if (prev == null || prev.shizukuRunning != snap.shizukuRunning || prev.shizukuApproved != snap.shizukuApproved) {
@@ -640,22 +568,6 @@ class MainActivity : Activity() {
 
         if (prev == null || prev.lightAllowed != snap.lightAllowed) {
             setSwitchState(lightRow, snap.lightAllowed)
-        }
-        if (prev == null || prev.brightnessManual != snap.brightnessManual) {
-            setSwitchState(brightnessRow, snap.brightnessManual)
-        }
-
-        if (prev == null || prev.darkNow != snap.darkNow || prev.themeLabel != snap.themeLabel) {
-            val nowLabel = getString(if (snap.darkNow) R.string.theme_dark else R.string.theme_light)
-            themeStateText.text = getString(R.string.theme_summary, nowLabel, snap.themeLabel)
-        }
-
-        if (prev == null || prev.forcedDarkBySaver != snap.forcedDarkBySaver) {
-            themeConflictText.visibility = if (snap.forcedDarkBySaver) View.VISIBLE else View.GONE
-        }
-
-        if (prev == null || renderedThemeMode != snap.themeMode) {
-            updateThemeSegments(snap.themeMode)
         }
 
         updateHeroIcon(snap.darkNow)
@@ -754,16 +666,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun updateThemeSegments(activeMode: Core.ThemeMode?) {
-        renderedThemeMode = activeMode
-        themeButtons.forEach { (mode, btn) ->
-            val selected = mode == activeMode
-            btn.isSelected = selected
-            btn.setTextColor(c(if (selected) R.color.segment_active_text else R.color.text_secondary))
-            btn.background = if (selected) segmentSelectedBgs[mode] else segmentIdleBgs[mode]
-        }
-    }
-
     private fun sectionTitle(label: String): TextView = TextView(this).apply {
         text = label
         textSize = 16f
@@ -850,28 +752,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun makeSegmentButton(label: String, initialBg: Drawable, onClick: () -> Unit): TextView = TextView(this).apply {
-        text = label
-        textSize = 14f
-        minHeight = dp(48)
-        gravity = Gravity.CENTER
-        isFocusable = true
-        isClickable = true
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(c(R.color.text_secondary))
-        setPaddingRelative(dp(8), dp(10), dp(8), dp(10))
-        background = initialBg
-        accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = Button::class.java.name
-                info.isSelected = host.isSelected
-            }
-        }
-        UiHelpers.attachPressScale(this)
-        setOnClickListener { onClick() }
-    }
-
     private fun makeVersionFooter(): TextView {
         val versionLabel = try {
             val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -906,25 +786,6 @@ class MainActivity : Activity() {
         lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
     }
 
-    private fun openBatterySaverSettings() {
-        val candidates = listOf(
-            Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
-            Intent(Intent.ACTION_POWER_USAGE_SUMMARY),
-            Intent(Settings.ACTION_SETTINGS)
-        )
-        for (intent in candidates) {
-            try {
-                startActivity(intent)
-                return
-            } catch (_: Throwable) {
-            }
-        }
-        lastMsg = getString(R.string.msg_open_settings_failed)
-        lastMsgWarning = true
-        renderedMsg = ""
-        lastSnapshot?.let { applySnapshot(it) } ?: scheduleRefresh(0L)
-    }
-
     private fun c(resId: Int): Int = getColor(resId)
 
     private fun dp(v: Int): Int = UiHelpers.dp(this, v)
@@ -933,5 +794,6 @@ class MainActivity : Activity() {
         private const val OBSERVER_DEBOUNCE_MS = 80L
         private const val KEY_LAST_MSG = "last_msg"
         private const val KEY_LAST_MSG_WARNING = "last_msg_warning"
+        private const val KEY_AUTO_REQ_SHIZUKU = "auto_req_shizuku"
     }
 }

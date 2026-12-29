@@ -3,7 +3,6 @@
     <color name="bg">#F6F5F2</color>
     <color name="card">#FFFFFF</color>
     <color name="card_stroke">#E5E2DC</color>
-    <color name="divider">#EAE7E1</color>
     <color name="text_primary">#181614</color>
     <color name="text_secondary">#5C5650</color>
     <color name="accent">#B45309</color>
@@ -15,8 +14,5 @@
     <color name="danger_soft">#FEE4E2</color>
     <color name="btn_secondary_bg">#ECEAE4</color>
     <color name="btn_secondary_text">#23201C</color>
-    <color name="segment_track">#EAE7E1</color>
-    <color name="segment_active_bg">#FFFFFF</color>
-    <color name="segment_active_text">#853D06</color>
     <color name="focus_ring">#B45309</color>
 </resources>

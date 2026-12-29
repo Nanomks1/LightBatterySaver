@@ -52,45 +52,6 @@ object UiHelpers {
         }
     }
 
-    fun segmentDrawable(ctx: Context, selected: Boolean): StateListDrawable {
-        val base = if (selected) {
-            GradientDrawable().apply {
-                setColor(ctx.getColor(R.color.segment_active_bg))
-                cornerRadius = dp(ctx, 8).toFloat()
-                setStroke(dp(ctx, 1), ctx.getColor(R.color.card_stroke))
-            }
-        } else {
-            rounded(ctx, Color.TRANSPARENT, 8)
-        }
-        val focused = LayerDrawable(
-            arrayOf(
-                base,
-                GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
-                    cornerRadius = dp(ctx, 8).toFloat()
-                    setStroke(dp(ctx, 2), ctx.getColor(R.color.focus_ring))
-                }
-            )
-        )
-        val rippleNormal = RippleDrawable(
-            ColorStateList.valueOf(ctx.getColor(R.color.accent_soft)),
-            base,
-            rounded(ctx, ctx.getColor(R.color.card), 8)
-        )
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), focused)
-            addState(intArrayOf(), rippleNormal)
-        }
-    }
-
-    fun divider(ctx: Context): View = View(ctx).apply {
-        setBackgroundColor(ctx.getColor(R.color.divider))
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(ctx, 1)
-        )
-    }
-
     fun space(ctx: Context, dpVal: Int): Space = Space(ctx).apply {
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, dpVal))
     }

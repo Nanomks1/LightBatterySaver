@@ -3,6 +3,7 @@ build/
 app/build/
 release-assets/
 .build-outputs/
+public/
 local.properties
 .idea/
 *.iml

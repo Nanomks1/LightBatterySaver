@@ -1,20 +1,16 @@
 package com.local.lightbs
 
 import android.app.PendingIntent
-import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
-import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import rikka.shizuku.Shizuku
-import rikka.shizuku.ShizukuBinderWrapper
-import rikka.shizuku.SystemServiceHelper
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -27,13 +23,13 @@ object Core {
     const val SHIZUKU_REQ_CODE = 100
 
     const val FLAG_NIGHT_MODE = "enable_night_mode"
-    const val FLAG_BRIGHTNESS_DISABLED = "adjust_brightness_disabled"
+    private const val LEGACY_FLAG_BRIGHTNESS_DISABLED = "adjust_brightness_disabled"
     private const val LEGACY_FLAG_ANIMATION_DISABLED = "animation_disabled"
     private const val LEGACY_FLAG_VIBRATION_DISABLED = "vibration_disabled"
 
     private val LBS_RESET_KEYS = setOf(
         FLAG_NIGHT_MODE,
-        FLAG_BRIGHTNESS_DISABLED,
+        LEGACY_FLAG_BRIGHTNESS_DISABLED,
         LEGACY_FLAG_ANIMATION_DISABLED,
         LEGACY_FLAG_VIBRATION_DISABLED
     )
@@ -53,61 +49,20 @@ object Core {
         val shizukuApproved: Boolean,
         val rawConstants: String?,
         val lightAllowed: Boolean,
-        val brightnessManual: Boolean,
-        val darkNow: Boolean,
-        val themeMode: ThemeMode?,
-        val themeLabel: String,
-        val forcedDarkBySaver: Boolean
+        val darkNow: Boolean
     )
 
-    enum class ThemeMode(val cmdArg: String, val uiModeInt: Int, val labelRes: Int) {
-        LIGHT("no", UiModeManager.MODE_NIGHT_NO, R.string.theme_light),
-        DARK("yes", UiModeManager.MODE_NIGHT_YES, R.string.theme_dark),
-        AUTO("auto", UiModeManager.MODE_NIGHT_AUTO, R.string.theme_auto)
-    }
-
     val constantsUri: Uri = Settings.Global.getUriFor(KEY)
-
-    private val binderLock = Any()
-    @Volatile
-    private var cachedUiModeService: Any? = null
-
-    fun clearBinderCache() {
-        synchronized(binderLock) {
-            cachedUiModeService = null
-        }
-    }
 
     fun loadSnapshot(ctx: Context): UiSnapshot {
         val raw = currentRawOrNull(ctx)
         val map = parseConstantsRaw(raw.orEmpty())
         val lightAllowed = map[FLAG_NIGHT_MODE] == "false"
-        val brightnessManual = map[FLAG_BRIGHTNESS_DISABLED] == "true"
         val hasPerm = hasPermission(ctx)
         val saverOn = isBatterySaverOn(ctx)
         val shizukuUp = isShizukuRunning()
         val shizukuPerm = shizukuUp && hasShizukuPermissionUnsafe()
-        if (shizukuPerm && cachedUiModeService == null) {
-            runCatching { getUiModeService() }
-        }
         val darkNow = isSystemDarkNow(ctx)
-        val uim = ctx.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
-        val nm = uim?.nightMode
-        val mode = when (nm) {
-            UiModeManager.MODE_NIGHT_NO -> ThemeMode.LIGHT
-            UiModeManager.MODE_NIGHT_YES -> ThemeMode.DARK
-            UiModeManager.MODE_NIGHT_AUTO -> ThemeMode.AUTO
-            else -> null
-        }
-        val label = when {
-            nm == null -> ctx.getString(R.string.theme_unknown)
-            nm == UiModeManager.MODE_NIGHT_NO -> ctx.getString(R.string.theme_light)
-            nm == UiModeManager.MODE_NIGHT_YES -> ctx.getString(R.string.theme_dark)
-            nm == UiModeManager.MODE_NIGHT_AUTO -> ctx.getString(R.string.theme_auto)
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && nm == UiModeManager.MODE_NIGHT_CUSTOM ->
-                ctx.getString(R.string.theme_custom)
-            else -> ctx.getString(R.string.theme_custom)
-        }
         return UiSnapshot(
             hasPermission = hasPerm,
             saverOn = saverOn,
@@ -115,11 +70,7 @@ object Core {
             shizukuApproved = shizukuPerm,
             rawConstants = raw,
             lightAllowed = lightAllowed,
-            brightnessManual = brightnessManual,
-            darkNow = darkNow,
-            themeMode = mode,
-            themeLabel = label,
-            forcedDarkBySaver = saverOn && !lightAllowed
+            darkNow = darkNow
         )
     }
 
@@ -156,9 +107,6 @@ object Core {
         return pm?.isPowerSaveMode == true
     }
 
-    fun isDarkModeForcedBySaver(ctx: Context): Boolean =
-        isBatterySaverOn(ctx) && !isLightAllowed(ctx)
-
     fun isSystemDarkNow(ctx: Context): Boolean {
         val mask = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         return mask == Configuration.UI_MODE_NIGHT_YES
@@ -175,8 +123,6 @@ object Core {
     } catch (_: Throwable) {
         false
     }
-
-    fun hasShizukuPermission(): Boolean = isShizukuRunning() && hasShizukuPermissionUnsafe()
 
     fun setFlag(ctx: Context, flag: String, value: String?, requestIfNeeded: Boolean = true): ActionResult {
         if (!hasPermission(ctx)) {
@@ -231,84 +177,6 @@ object Core {
             ActionResult(true, ctx.getString(R.string.msg_reset_done))
         } catch (e: Throwable) {
             ActionResult(false, ctx.getString(R.string.msg_reset_failed, errorMessage(ctx, e)), isWarning = true)
-        }
-    }
-
-    fun setSystemTheme(ctx: Context, mode: ThemeMode, requestIfNeeded: Boolean = true): ActionResult {
-        if (!isShizukuRunning()) {
-            clearBinderCache()
-            return ActionResult(false, ctx.getString(R.string.msg_shizuku_stopped_theme), isWarning = true)
-        }
-        if (!hasShizukuPermissionUnsafe()) {
-            if (requestIfNeeded) {
-                try {
-                    Shizuku.requestPermission(SHIZUKU_REQ_CODE)
-                } catch (e: Throwable) {
-                    return ActionResult(false, ctx.getString(R.string.msg_shizuku_req_error, errorMessage(ctx, e)), isWarning = true)
-                }
-            }
-            return ActionResult(false, ctx.getString(R.string.msg_shizuku_approve_theme), isWarning = true)
-        }
-
-        if (setThemeViaBinder(mode)) {
-            return formatThemeSuccess(ctx, mode)
-        }
-
-        return try {
-            val res = runShizuku(ctx, arrayOf("cmd", "uimode", "night", mode.cmdArg))
-            if (res.timedOut) {
-                ActionResult(false, res.output, isWarning = true)
-            } else if (res.exitCode == 0) {
-                formatThemeSuccess(ctx, mode)
-            } else {
-                val out = res.output.ifEmpty { ctx.getString(R.string.msg_cmd_no_output) }
-                ActionResult(false, ctx.getString(R.string.msg_theme_failed, res.exitCode, out), isWarning = true)
-            }
-        } catch (e: Throwable) {
-            ActionResult(false, ctx.getString(R.string.msg_shizuku_error, errorMessage(ctx, e)), isWarning = true)
-        }
-    }
-
-    private fun formatThemeSuccess(ctx: Context, mode: ThemeMode): ActionResult {
-        return if (mode == ThemeMode.LIGHT && isDarkModeForcedBySaver(ctx)) {
-            ActionResult(true, ctx.getString(R.string.msg_theme_saver_blocked), isWarning = true)
-        } else {
-            ActionResult(true, ctx.getString(R.string.msg_theme_set, ctx.getString(mode.labelRes)))
-        }
-    }
-
-    private fun setThemeViaBinder(mode: ThemeMode): Boolean {
-        return try {
-            val service = getUiModeService() ?: return false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                (mode == ThemeMode.LIGHT || mode == ThemeMode.DARK)
-            ) {
-                val activated = runCatching {
-                    val m = service.javaClass.getMethod("setNightModeActivated", Boolean::class.javaPrimitiveType)
-                    m.invoke(service, mode == ThemeMode.DARK) as? Boolean ?: false
-                }.getOrDefault(false)
-                if (activated) return true
-            }
-            val setMode = service.javaClass.getMethod("setNightMode", Int::class.javaPrimitiveType)
-            setMode.invoke(service, mode.uiModeInt)
-            true
-        } catch (_: Throwable) {
-            clearBinderCache()
-            false
-        }
-    }
-
-    private fun getUiModeService(): Any? {
-        cachedUiModeService?.let { return it }
-        synchronized(binderLock) {
-            cachedUiModeService?.let { return it }
-            val raw: IBinder = SystemServiceHelper.getSystemService("uimode") ?: return null
-            val wrapped = ShizukuBinderWrapper(raw)
-            val stubClass = Class.forName("android.app.IUiModeManager\$Stub")
-            val asInterface = stubClass.getMethod("asInterface", IBinder::class.java)
-            val service = asInterface.invoke(null, wrapped) ?: return null
-            cachedUiModeService = service
-            return service
         }
     }
 
