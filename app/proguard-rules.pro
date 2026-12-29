@@ -1,0 +1,6 @@
+-keep class rikka.shizuku.** { *; }
+-keep interface rikka.shizuku.** { *; }
+-keep class com.local.lightbs.MainActivity { *; }
+-keep class com.local.lightbs.LightTile { *; }
+-dontwarn rikka.shizuku.**
+-dontwarn moe.shizuku.**

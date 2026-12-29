@@ -58,7 +58,7 @@ class LightTile : TileService() {
                     return@execute
                 }
                 val target = if (knownState) cachedTarget else !Core.isLightAllowed(appCtx)
-                val result = Core.setLightAllowed(appCtx, target, requestIfNeeded = false)
+                val result = Core.setLightAllowed(appCtx, target, requestIfNeeded = false, notifyTile = false)
                 val nowActive = Core.isLightAllowed(appCtx)
                 val saverOn = Core.isBatterySaverOn(appCtx)
                 cachedHasPerm = true
@@ -81,7 +81,7 @@ class LightTile : TileService() {
     private fun applyTile(hasPerm: Boolean, active: Boolean, busy: Boolean, saverHint: Boolean) {
         val t = qsTile ?: return
         t.label = getString(R.string.tile_light_label)
-        t.icon = Icon.createWithResource(this, if (active || !hasPerm) R.drawable.ic_sun else R.drawable.ic_moon)
+        t.icon = Icon.createWithResource(this, if (active || !hasPerm) R.drawable.ic_tile_sun else R.drawable.ic_tile_moon)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             t.subtitle = when {
                 busy -> getString(R.string.tile_light_updating)

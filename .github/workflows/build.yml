@@ -26,20 +26,24 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
-      - name: Prepare versioned APK filename
+      - name: Prepare versioned APK and SHA-256
         env:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/release/app-release.apk "release-assets/LBS-v1.0.${RUN_NUMBER}.apk"
+          APK_NAME="LBS-v1.0.${RUN_NUMBER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "release-assets/${APK_NAME}"
+          (cd release-assets && sha256sum "${APK_NAME}") > "release-assets/${APK_NAME}.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: LBS-v1.0.${{ github.run_number }}
-          path: release-assets/LBS-v1.0.${{ github.run_number }}.apk
+          path: release-assets/*
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: LBS v1.0.${{ github.run_number }}
-          files: release-assets/LBS-v1.0.${{ github.run_number }}.apk
+          files: |
+            release-assets/LBS-v1.0.${{ github.run_number }}.apk
+            release-assets/LBS-v1.0.${{ github.run_number }}.apk.sha256
           generate_release_notes: true

@@ -1,6 +1,7 @@
 package com.local.lightbs
 
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,8 +13,8 @@ import android.provider.Settings
 import android.service.quicksettings.TileService
 import rikka.shizuku.Shizuku
 import java.lang.reflect.InvocationTargetException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 object Core {
@@ -34,7 +35,7 @@ object Core {
         LEGACY_FLAG_VIBRATION_DISABLED
     )
 
-    val exec: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+    val exec: ExecutorService = Executors.newSingleThreadExecutor { r ->
         Thread(r, "lbs-worker").apply { isDaemon = true }
     }
 
@@ -124,7 +125,12 @@ object Core {
         false
     }
 
-    fun setFlag(ctx: Context, flag: String, value: String?, requestIfNeeded: Boolean = true): ActionResult {
+    fun setLightAllowed(
+        ctx: Context,
+        allow: Boolean,
+        requestIfNeeded: Boolean = true,
+        notifyTile: Boolean = true
+    ): ActionResult {
         if (!hasPermission(ctx)) {
             val note = grantViaShizuku(ctx, requestIfNeeded)
             if (!hasPermission(ctx)) {
@@ -132,9 +138,10 @@ object Core {
             }
         }
 
+        val value = if (allow) "false" else null
         val map = parseConstants(ctx)
         val before = LinkedHashMap(map)
-        if (value == null) map.remove(flag) else map[flag] = value
+        if (value == null) map.remove(FLAG_NIGHT_MODE) else map[FLAG_NIGHT_MODE] = value
 
         if (map == before) {
             return ActionResult(true, ctx.getString(R.string.msg_saved_unchanged))
@@ -144,8 +151,9 @@ object Core {
             val encoded = if (map.isEmpty()) null else map.entries.joinToString(",") { "${it.key}=${it.value}" }
             Settings.Global.putString(ctx.contentResolver, KEY, encoded)
 
-            val saved = parseConstants(ctx)[flag]
+            val saved = parseConstants(ctx)[FLAG_NIGHT_MODE]
             val ok = saved == value
+            if (notifyTile) requestTileRefresh(ctx)
             val saverOn = isBatterySaverOn(ctx)
             val base = ctx.getString(if (ok) R.string.msg_saved else R.string.msg_not_sticky)
             val msg = if (saverOn) "$base ${ctx.getString(R.string.msg_toggle_saver)}" else base
@@ -154,9 +162,6 @@ object Core {
             ActionResult(false, ctx.getString(R.string.msg_write_failed, errorMessage(ctx, e)), isWarning = true)
         }
     }
-
-    fun setLightAllowed(ctx: Context, allow: Boolean, requestIfNeeded: Boolean = true): ActionResult =
-        setFlag(ctx, FLAG_NIGHT_MODE, if (allow) "false" else null, requestIfNeeded)
 
     fun resetAll(ctx: Context): ActionResult {
         if (!hasPermission(ctx)) {
@@ -174,9 +179,16 @@ object Core {
             }
             val encoded = if (map.isEmpty()) null else map.entries.joinToString(",") { "${it.key}=${it.value}" }
             Settings.Global.putString(ctx.contentResolver, KEY, encoded)
+            requestTileRefresh(ctx)
             ActionResult(true, ctx.getString(R.string.msg_reset_done))
         } catch (e: Throwable) {
             ActionResult(false, ctx.getString(R.string.msg_reset_failed, errorMessage(ctx, e)), isWarning = true)
+        }
+    }
+
+    fun requestTileRefresh(ctx: Context) {
+        runCatching {
+            TileService.requestListeningState(ctx, ComponentName(ctx, LightTile::class.java))
         }
     }
 
